@@ -16,29 +16,35 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code POST /conversations/messages} · {@code GET /conversations/messages/{request_id}}.
  *
  * <p>★ 세션은 클라이언트가 열지 않는다 — 첫 메시지가 오면 서버가 유휴 30분 이내의
- * 활성 세션에 붙이거나 새로 만든다(지금은 {@link ConversationMockService}가 목으로 흉내낸다).
+ * 활성 세션에 붙이거나 새로 만든다.
  *
- * <p>이 컨트롤러는 이슈 #1(대화 API 골격) 범위다. 세션·LLM 파싱·업무 큐 디스패치가
- * 붙기 전까지 {@link ConversationMockService}가 임시로 응답을 만든다.
+ * <p>이 컨트롤러는 이슈 #1(대화 API 골격) 범위로 시작했고, 이슈 #28에서 {@link ConversationService}가
+ * 실제 파이프라인(LLM 파싱·큐 판단·action 디스패치·응답 조립·TTS)을 배선했다.
  */
 @RestController
 @RequestMapping("/api/v1/conversations")
 @RequiredArgsConstructor
 public class ConversationController {
 
-    private final ConversationMockService conversationMockService;
+    private final ConversationService conversationService;
 
     @PostMapping("/messages")
     public ResponseEntity<MessageAcceptedResponse> submitMessage(
             @RequestHeader("X-Device-Id") String deviceId,
             @Valid @RequestBody MessageRequest request
     ) {
-        MessageAcceptedResponse accepted = conversationMockService.accept(deviceId, request);
+        MessageAcceptedResponse accepted = conversationService.accept(deviceId, request);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(accepted);
     }
 
     @GetMapping("/messages/{requestId}")
     public TurnPollResponse pollMessage(@PathVariable String requestId) {
-        return conversationMockService.poll(requestId);
+        return conversationService.poll(requestId);
+    }
+
+    @PostMapping("/{sessionId}/end")
+    public ResponseEntity<Void> end(@PathVariable String sessionId) {
+        conversationService.endSession(sessionId);
+        return ResponseEntity.noContent().build();
     }
 }

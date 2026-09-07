@@ -48,7 +48,7 @@ Security를 쓰므로 **`BCryptPasswordEncoder`를 그대로 빈으로 등록**�
 | ID | 수단 | 저장 | 해커톤 |
 |---|---|---|---|
 | `FR-C-AUTH-01` | **PIN 4자리** | BCrypt 해시 → `AUTH_CREDENTIAL.credential_key` | **그대로 구현** |
-| `FR-C-AUTH-02` | 생체인증 | 개인키는 기기 Secure Enclave/TEE, **공개키만 서버** | ⚠️ **축소** (3-2절) |
+| `FR-C-AUTH-02` | 생체인증 | 개인키는 Android Keystore, **공개키만 서버** | P-256 challenge 서명 검증 |
 | `FR-C-AUTH-03` | SMS 인증 | OTP를 서버가 생성·보관(3분)·검증 | **그대로 구현** |
 | `FR-C-AUTH-04` | 출금동의 인증 (ARS/전자서명) | — | **N → `FR-C-AUTH-03`(SMS)로 대체** |
 
@@ -56,23 +56,24 @@ Security를 쓰므로 **`BCryptPasswordEncoder`를 그대로 빈으로 등록**�
 보낸 값을 그 credential로 **검증만** 수행한다. **생체정보 자체나 원시 매칭 결과는 서버로
 전송되지 않는다.**
 
-### 3-1. 생체인증의 원래 설계 (FIDO2)
+### 3-1. Android Keystore 기반 생체인증
 ```
-1. 기기에서 키페어 생성 → 개인키는 Secure Enclave/TEE, 공개키는 서버 등록
+1. 기기에서 P-256 키페어 생성 → 개인키는 Android Keystore, 공개키는 서버 등록
 2. 인증 시 서버가 challenge 발급 (60초)
 3. OS 생체인증 통과 시에만 그 개인키 사용 허가
 4. challenge에 전자서명
-5. 서버가 등록된 공개키로 서명 검증
+5. 서버가 등록된 공개키로 SHA256withECDSA 서명 검증
+6. 제출 성공·실패와 관계없이 challenge를 소비해 재사용 차단
 ```
 
-### 3-2. ⚠️ 해커톤 축소 — 서명 검증을 **생략**한다
-Flutter의 `local_auth`는 **"OS 생체 인증에 성공했다"는 불리언만** 돌려주지 키페어를
-만들어주지 않는다. 제대로 하려면 플랫폼 채널로 Keychain/Keystore를 직접 다뤄야 한다.
+공개키는 X.509 DER를 padding 없는 Base64URL로 인코딩해
+`AUTH_CREDENTIAL.credential_key`에 저장한다. challenge는 32바이트 난수이며
+`LOGIN`·`STEP_UP`·`SELF_AUTH` 목적과 사용자·기기에 연결해 서버 메모리에 보관한다.
+`SELF_AUTH`는 해당 업무 진행 건에도 연결한다. 개인키·challenge·signature·생체정보는
+관계형 DB에 저장하지 않는다.
 
-**결정**: `local_auth`로 OS 생체 인증만 통과시키고 **서버는 그 기기의 credential 등록
-여부만 확인**한다.
-- **보안 강도가 낮아지는 선택이다** — 앱을 고치면 위조 가능. 전부 목데이터라 감수.
-- **PIN은 축소 없이 그대로** — **데모의 주 인증 경로는 PIN이다.**
+기기 재설치나 Android Keystore 키 무효화 시 기존 BIOMETRIC credential의 공개키를
+새 공개키로 교체한다. 기기당 credential type별 한 행만 허용한다.
 
 ---
 
@@ -82,6 +83,9 @@ Flutter의 `local_auth`는 **"OS 생체 인증에 성공했다"는 불리언만*
 |---|---|---|
 | Access | **30분** | `AUTH_SESSION.access_token_hash` |
 | Refresh | **14일** | `AUTH_SESSION.refresh_token_hash` |
+
+토큰 원문은 저장하지 않고 SHA-256 해시만 저장한다. `expires_at`은 Refresh Token 만료 시각이며,
+Access Token 만료 시각은 JWT의 만료 claim으로 검증한다.
 
 ★ **Refresh Token rotation**: 갱신 때마다 재발급하고 이전 것을 무효화
 (`AUTH_SESSION.revoked_at`). 탈취 시 창을 줄이는 표준 처리.
@@ -212,6 +216,6 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 - [ ] Refresh rotation + `revoked_at`
 - [ ] `AuthGatePort` 구현 (5분 판정 + `last_sensitive_auth_at` 갱신)
 - [ ] `ActionHandler` 구현 — `SELF_AUTH`, `PHONE_VERIFY` (`failure_mode='sync_4xx'` — 실패 시 예외)
-- [ ] 생체 challenge 발급(60초) + **해커톤 축소 검증**
+- [ ] 생체 challenge 발급(60초) + Android Keystore 공개키 서명 검증
 - [ ] 계좌 연동 2단계 동의 → `ACCOUNT_CONSENT` 2 row
 - [ ] **실패 카운트를 세지 않는지 확인** (잠금 로직이 실수로 들어가지 않았는지)

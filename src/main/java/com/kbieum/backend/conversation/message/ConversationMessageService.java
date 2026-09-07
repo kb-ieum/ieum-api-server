@@ -5,7 +5,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -28,6 +31,31 @@ public class ConversationMessageService {
     @Transactional
     public void endSession(String sessionId, Instant endedAt) {
         sessionRepository.findById(sessionId).ifPresent(session -> session.end(endedAt));
+    }
+
+    /**
+     * 이슈 #37 — LLM 턴 파싱에 넘길 최근 대화(docs/backend/04-conversation-pipeline.md 3-2절
+     * {@code recentTurns}). 최근 {@code maxTurns}개 턴에 속한 메시지를 오래된 순으로,
+     * "발신자: 내용" 한 줄씩 돌려준다. content가 없는 메시지(assistant가 processing인 채로
+     * 남은 경우 등)는 건너뛴다.
+     */
+    @Transactional(readOnly = true)
+    public List<String> recentTurns(String sessionId, int maxTurns) {
+        List<ConversationMessage> messages = messageRepository.findBySessionIdOrderByRequestedAtAsc(sessionId);
+
+        List<Integer> turnSeqsInOrder = messages.stream().map(ConversationMessage::getTurnSeq).distinct().toList();
+        Set<Integer> recentTurnSeqs = new LinkedHashSet<>(
+                turnSeqsInOrder.subList(Math.max(0, turnSeqsInOrder.size() - maxTurns), turnSeqsInOrder.size()));
+
+        return messages.stream()
+                .filter(message -> recentTurnSeqs.contains(message.getTurnSeq()))
+                .filter(message -> message.getContent() != null)
+                .map(message -> senderLabel(message.getSender()) + ": " + message.getContent())
+                .toList();
+    }
+
+    private static String senderLabel(MessageSender sender) {
+        return sender == MessageSender.USER ? "사용자" : "이음";
     }
 
     @Transactional

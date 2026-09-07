@@ -12,9 +12,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * 결과를 여기 적어두면 {@code conversation/api}의 폴링({@code GET
  * /conversations/messages/{request_id}})이 읽어간다.
  *
- * <p>★ 이슈 #1의 {@code ConversationMockService.pendingTurns}와는 다른 경로다 — 그쪽은
- * 아직 파싱 전이라 목 지연만 흉내내고, 이건 실제 action 결과가 준비된 것이다. 이슈 #4가
- * LLM 파싱을 붙이면 두 경로가 한 파이프라인으로 합쳐진다.
+ * <p>{@code conversation/api.ConversationService}도 턴 파싱·큐 판단·action 디스패치를 마친
+ * 결과를 같은 방식으로 여기 적어둔다(이슈 #28) — action 완료 재개 경로와 최초 턴 경로가
+ * 폴링 결과를 같은 곳에 모으는 것이다.
  */
 @Component
 public class TurnResultRegistry {
