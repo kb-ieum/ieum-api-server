@@ -114,6 +114,25 @@ public class ReservationDraftService implements ReservationDraftPort {
         return changed;
     }
 
+    public void moveToNextAvailable(String userId, String orgId, String currentSlotId) {
+        ReservationDraft current = requireDraft(userId);
+        OrganizationSlot currentSlot = repository.findSlot(currentSlotId);
+        int requiredCount = requiredSlotCount(current.expectedDurationMin());
+        OrganizationSlot next = repository.findSlotsFrom(orgId, currentSlot.slotDate()).stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        OrganizationSlot::slotDate, java.util.TreeMap::new,
+                        java.util.stream.Collectors.toList()))
+                .values().stream()
+                .flatMap(slots -> slotAvailabilityService.findAvailableStarts(slots, requiredCount).stream())
+                .filter(slot -> slot.slotDate().isAfter(currentSlot.slotDate())
+                        || slot.startTime().isAfter(currentSlot.startTime()))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(ErrorCode.SLOT_UNAVAILABLE,
+                        "다음 예약 가능 시간이 없습니다"));
+        ReservationQueryRepository.OrganizationView organization = repository.findOrganization(orgId);
+        draftsByUser.put(userId, replaceSelection(current, organization, next));
+    }
+
     @Override
     public void clear(String sessionId) {
         String userId = usersBySession.remove(sessionId);

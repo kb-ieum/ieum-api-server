@@ -8,6 +8,7 @@ import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.visit.reservation.ReservationDraft;
 import com.kbieum.backend.visit.reservation.ReservationDraftService;
+import com.kbieum.backend.visit.reservation.ReservationService;
 import java.security.Principal;
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -22,6 +23,9 @@ class ReservationControllerTest {
 
     @Mock
     private ReservationDraftService draftService;
+    @Mock
+    private ReservationService reservationService;
+    @Mock
 
     @InjectMocks
     private ReservationController controller;
@@ -48,6 +52,19 @@ class ReservationControllerTest {
                 .extracting(error -> ((ApiException) error).code())
                 .isEqualTo(ErrorCode.VALIDATION_ERROR);
     }
+
+    @Test
+    void 예약확정은_202와_폴링정보를_반환한다() {
+        ReservationCreateRequest request = new ReservationCreateRequest("pg_1", "org_1", "sl_1");
+        when(reservationService.confirm("user_1", "pg_1", "org_1", "sl_1"))
+                .thenReturn(new ReservationAcceptedResponse("rq_1", 500));
+
+        var response = controller.createReservation(principal, request);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(202);
+        assertThat(response.getBody()).isEqualTo(new ReservationAcceptedResponse("rq_1", 500));
+    }
+
 
     private static ReservationDraft draft() {
         return new ReservationDraft(

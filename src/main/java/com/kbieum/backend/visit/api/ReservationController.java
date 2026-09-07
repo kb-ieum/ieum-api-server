@@ -4,6 +4,7 @@ import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.visit.reservation.ReservationDraft;
 import com.kbieum.backend.visit.reservation.ReservationDraftService;
+import com.kbieum.backend.visit.reservation.ReservationService;
 import java.security.Principal;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReservationController {
 
     private final ReservationDraftService draftService;
+    private final ReservationService reservationService;
 
     @GetMapping("/draft")
     public ReservationDraftResponse getDraft(Principal principal) {
@@ -42,6 +45,20 @@ public class ReservationController {
                 ? draftService.changeOrganization(userId, request.orgId())
                 : draftService.changeSlot(userId, request.slotId());
         return ReservationDraftResponse.from(draft);
+    }
+
+    @PostMapping
+    public ResponseEntity<ReservationAcceptedResponse> createReservation(
+            Principal principal,
+            @RequestBody ReservationCreateRequest request
+    ) {
+        if (request == null || !request.valid()) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR,
+                    "step_progress_id, org_id, slot_id가 필요합니다");
+        }
+        ReservationAcceptedResponse response = reservationService.confirm(
+                requireUserId(principal), request.stepProgressId(), request.orgId(), request.slotId());
+        return ResponseEntity.accepted().body(response);
     }
 
     private static String requireUserId(Principal principal) {
