@@ -8,6 +8,7 @@ import com.kbieum.backend.contract.envelope.NextDirective;
 import com.kbieum.backend.contract.envelope.TurnContext;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
+import com.kbieum.backend.conversation.message.MessageStatus;
 import com.kbieum.backend.conversation.session.Session;
 import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.conversation.session.TaskQueueItem;
@@ -30,6 +31,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -44,12 +46,13 @@ import java.util.stream.Collectors;
 /**
  * 실제 대화 파이프라인 배선 — docs/backend/04-conversation-pipeline.md 1절.
  * 이슈 #28(대화 파이프라인 배선)이 {@code ConversationMockService}(이슈 #1의 고정 응답
- * 목)를 대체한다.
+ * 목)를 대체한다. 이슈 #37이 이슈 #3에서 만들어둔 {@code conversation/message} 부품
+ * (세션·메시지 영속, 이력 조회)을 이 배선에 마저 연결했다.
  *
  * <p>흐름: 후처리({@code nlu/postprocess}) → LLM 턴 파싱({@code nlu/llm}) → 큐 판단·승격
  * ({@code conversation/turn.TaskQueueOrchestrator}) → 진입 action 디스패치
  * ({@code conversation/turn.ActionDispatcher}) → 응답 조립({@code conversation/turn.ResponseAssembler})
- * → TTS({@code conversation/tts}).
+ * → TTS({@code conversation/tts}) → 대화 이력 영속({@code conversation/message}).
  *
  * <p>★ 이번 이슈에서 뺀 것 — 사용자와 합의:
  * <ul>
@@ -65,11 +68,18 @@ import java.util.stream.Collectors;
  *       때 그 {@code action_progress_id}를 다시 찾아오는 배선은 아직 없다({@link TaskQueueItem}에
  *       그 값을 보관하지 않는다 — docs/backend/03-database.md 7절 스키마를 건드리는 일이라 이
  *       이슈에서는 하지 않았다).</li>
+ *   <li><b>턴 처리 실패 시 assistant 메시지 row 영속</b> — {@code buildEnvelope}이 예외를
+ *       던지면(파싱 이후 알 수 없는 오류) {@link ResponseTemplates#EXECUTION_ERROR}로 안전하게
+ *       응답은 하지만, 그 응답을 이력에 남기지는 않는다. 문서 1절 다이어그램의
+ *       "assistant 메시지 row 생성(status=processing) → ... → status=ready" 2단계 갱신
+ *       흐름 자체가 아직 없고(지금은 결과가 확정된 뒤 한 번에 row를 만든다), 그 배선까지 하려면
+ *       {@code ConversationMessageService}에 상태 갱신 메서드가 새로 필요해 범위를 넘는다.</li>
  * </ul>
  * 반대로 실제로 동작하는 것: LLM 파싱, 카탈로그 기반 큐잉·승격, action 디스패치(현재
  * 등록된 핸들러는 {@code StubSelfAuthHandler}뿐이라 다른 업무는 {@code NOT_FOUND}로 실패하는데,
  * 그 실패도 문서 7절의 "업무 실행 중 백엔드 오류" 폴백으로 안전하게 처리된다), 공감+템플릿
- * 조립, TTS.
+ * 조립, TTS, 그리고 세션·발화·응답의 {@code CONVERSATION_SESSION}/{@code CONVERSATION_MESSAGE}
+ * 영속과 다음 턴을 위한 최근 대화 이력 조회.
  */
 @Slf4j
 @Service
@@ -89,6 +99,9 @@ public class ConversationService {
     private final Map<String, String> sessionIdByDevice = new ConcurrentHashMap<>();
     private final Map<String, Session> pendingTurns = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+
+    /** 이슈 #37 — LLM 파싱에 넘기는 최근 대화는 최대 3턴(docs/backend/04-conversation-pipeline.md 3-2절). */
+    private static final int RECENT_TURNS_LIMIT = 3;
 
     @Value("${app.session.poll-after-ms}")
     private long pollAfterMs;
@@ -142,7 +155,10 @@ public class ConversationService {
         return TurnPollResponse.failed("요청을 찾을 수 없어요. 다시 말씀해 주시겠어요?");
     }
 
-    /** 기억해둔 세션이 아직 살아 있으면 그대로 쓰고, 없거나 유휴 TTL을 넘겼으면 새로 만든다. */
+    /**
+     * 기억해둔 세션이 아직 살아 있으면 그대로 쓰고, 없거나 유휴 TTL을 넘겼으면 새로 만든다.
+     * 새로 만든 세션은 {@code CONVERSATION_SESSION}에도 영속 기록을 남긴다(이슈 #37).
+     */
     private Session resolveSession(String deviceId) {
         String rememberedId = sessionIdByDevice.get(deviceId);
         if (rememberedId != null) {
@@ -153,15 +169,24 @@ public class ConversationService {
         }
         Session session = sessionStore.create(deviceId);
         sessionIdByDevice.put(deviceId, session.getSessionId());
+        conversationMessageService.startSession(session.getSessionId(), session.getUserId(), session.getStartedAt());
         return session;
     }
 
     private void processTurn(Session session, String requestId, String rawText) {
         try {
-            turnResultRegistry.put(requestId, buildEnvelope(session, rawText));
+            Instant requestedAt = clock.instant();
+            conversationMessageService.recordUserUtterance(
+                    session.getSessionId(), session.getTurnSeq(), rawText, null, null, requestedAt);
+
+            Envelope envelope = buildEnvelope(session, rawText);
+
+            conversationMessageService.recordAssistantUtterance(session.getSessionId(), session.getTurnSeq(),
+                    envelope.message(), MessageStatus.READY, null, requestedAt, clock.instant());
+            turnResultRegistry.put(requestId, envelope);
         } catch (Exception e) {
             // ★ 문서 7절 "공통 원칙: 어떤 실패든 대화를 끊지 않는다" — 여기서 잡지 못한 예외까지
-            //   전부 안전한 응답으로 바꾼다.
+            //   전부 안전한 응답으로 바꾼다. (이 경로는 이력에 남기지 않는다 — 클래스 상단 참고)
             log.warn("턴 처리 중 예상치 못한 오류 — 대화는 계속한다: {}", e.toString());
             turnResultRegistry.put(requestId, Envelope.of(ResponseTemplates.EXECUTION_ERROR));
         } finally {
@@ -173,7 +198,7 @@ public class ConversationService {
     Envelope buildEnvelope(Session session, String rawText) {
         PostprocessResult postprocess = sttPostprocessor.postprocess(rawText);
         TurnParseResult parsed = turnParser.parse(new TurnParseRequest(
-                List.of(), // ★ 이슈 범위 밖 — 대화 이력(conversation/message) 조회 배선은 하지 않았다
+                conversationMessageService.recentTurns(session.getSessionId(), RECENT_TURNS_LIMIT),
                 null,      // ★ Session.lastSystemQuestion을 채우는 쪽이 아직 없어 항상 null이다
                 inProgressTaskTypeId(session),
                 inProgressFields(session),
