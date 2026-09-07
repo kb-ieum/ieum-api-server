@@ -28,7 +28,6 @@ class ReservationControllerTest {
     private ReservationService reservationService;
     @Mock
     private ReservationQueryRepository reservationQueryRepository;
-    @Mock
 
     @InjectMocks
     private ReservationController controller;
@@ -86,6 +85,17 @@ class ReservationControllerTest {
         assertThat(response.pendingVisits()).singleElement()
                 .extracting(ReservationListResponse.PendingVisit::description)
                 .isEqualTo("예약을 아직 안 잡으셨어요");
+    }
+
+    @Test
+    void 예약취소는_202와_폴링정보를_반환한다() {
+        when(reservationService.cancel("user_1", "rs_1"))
+                .thenReturn(new ReservationAcceptedResponse("rq_cancel", 500));
+
+        var response = controller.cancelReservation(principal, "rs_1");
+
+        assertThat(response.getStatusCode().value()).isEqualTo(202);
+        assertThat(response.getBody()).isEqualTo(new ReservationAcceptedResponse("rq_cancel", 500));
     }
 
 

@@ -11,9 +11,11 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -69,6 +71,15 @@ public class ReservationController {
         ReservationAcceptedResponse response = reservationService.confirm(
                 requireUserId(principal), request.stepProgressId(), request.orgId(), request.slotId());
         return ResponseEntity.accepted().body(response);
+    }
+
+    @DeleteMapping("/{reservationId}")
+    public ResponseEntity<ReservationAcceptedResponse> cancelReservation(
+            Principal principal,
+            @PathVariable String reservationId
+    ) {
+        return ResponseEntity.accepted().body(
+                reservationService.cancel(requireUserId(principal), reservationId));
     }
 
     private static String requireUserId(Principal principal) {

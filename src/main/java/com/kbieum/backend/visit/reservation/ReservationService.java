@@ -56,6 +56,13 @@ public class ReservationService {
 
         int requiredCount = requiredSlotCount(context.expectedDurationMin());
         List<OrganizationSlot> slots = repository.lockConsecutiveSlots(orgId, slotId, requiredCount);
+        // 같은 단계의 동시 확정 요청은 슬롯 잠금 대기 후 선행 트랜잭션의 예약을 재확인한다.
+        ReservationCommandRepository.ExistingReservation existingAfterLock =
+                repository.findExisting(userId, stepProgressId);
+        if (existingAfterLock != null) {
+            return accepted(context,
+                    confirmationMessage(existingAfterLock.orgName(), existingAfterLock.visitDatetime()));
+        }
         if (!valid(slots, orgId, slotId, requiredCount)) {
             draftService.moveToNextAvailable(userId, orgId, slotId);
             throw new ApiException(ErrorCode.SLOT_UNAVAILABLE, "예약하려던 시간이 마감되었습니다");
@@ -73,6 +80,25 @@ public class ReservationService {
         draftService.clearForUser(userId);
 
         return accepted(context, confirmationMessage(draft.orgName(), visitDatetime));
+    }
+
+    @Transactional
+    public ReservationAcceptedResponse cancel(String userId, String reservationId) {
+        ReservationCommandRepository.CancellationContext context =
+                repository.lockCancellation(userId, reservationId);
+        if ("completed".equals(context.status())) {
+            throw new ApiException(ErrorCode.RESERVATION_ALREADY_CANCELLED,
+                    "완료된 예약은 취소할 수 없습니다");
+        }
+        if (!"cancelled".equals(context.status())) {
+            repository.restoreAvailability(reservationId);
+            repository.markCancelled(reservationId);
+        }
+        ActionOutcome outcome = new ActionOutcome(
+                ActionOutcome.Status.COMPLETED, "네, 취소했어요.", null, List.of());
+        String requestId = turnResumePort.resume(
+                context.sessionId(), context.actionProgressId(), outcome);
+        return new ReservationAcceptedResponse(requestId, pollAfterMs);
     }
 
     private ReservationAcceptedResponse accepted(

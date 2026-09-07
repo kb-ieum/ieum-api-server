@@ -111,6 +111,40 @@ public class ReservationCommandRepository {
         return reservationId;
     }
 
+    public CancellationContext lockCancellation(String userId, String reservationId) {
+        List<CancellationContext> rows = jdbcTemplate.query("""
+                SELECT r.status, ti.session_id, ap.action_progress_id
+                FROM reservation r
+                JOIN task_step_progress tsp ON tsp.progress_id = r.step_progress_id
+                JOIN task_instance ti ON ti.instance_id = tsp.instance_id
+                JOIN task_step ts ON ts.step_id = tsp.step_id
+                JOIN action_progress ap
+                  ON ap.step_progress_id = tsp.progress_id AND ap.action_id = ts.action_id
+                WHERE r.reservation_id = ? AND r.user_id = ?
+                FOR UPDATE OF r
+                """, (rs, rowNum) -> new CancellationContext(
+                rs.getString("status"), rs.getString("session_id"),
+                new ActionProgressId(rs.getString("action_progress_id"))), reservationId, userId);
+        if (rows.isEmpty()) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "예약을 찾을 수 없습니다");
+        }
+        return rows.getFirst();
+    }
+
+    public void restoreAvailability(String reservationId) {
+        jdbcTemplate.update("""
+                UPDATE org_slot os
+                SET available_count = os.available_count + 1
+                FROM reservation_slot rs
+                WHERE rs.reservation_id = ? AND rs.slot_id = os.slot_id
+                """, reservationId);
+    }
+
+    public void markCancelled(String reservationId) {
+        jdbcTemplate.update("UPDATE reservation SET status = 'cancelled' WHERE reservation_id = ?",
+                reservationId);
+    }
+
     private SlotPosition findSlotPosition(String orgId, String slotId) {
         List<SlotPosition> rows = jdbcTemplate.query("""
                 SELECT slot_date, start_time
@@ -131,6 +165,9 @@ public class ReservationCommandRepository {
     }
 
     public record ExistingReservation(String reservationId, OffsetDateTime visitDatetime, String orgName) {
+    }
+
+    public record CancellationContext(String status, String sessionId, ActionProgressId actionProgressId) {
     }
 
     private record SlotPosition(LocalDate date, java.time.LocalTime time) {
