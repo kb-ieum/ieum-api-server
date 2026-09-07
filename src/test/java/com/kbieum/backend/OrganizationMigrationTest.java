@@ -73,4 +73,50 @@ class OrganizationMigrationTest {
                 """, Integer.class)).isEqualTo(1);
     }
 
+    @Test
+    void 확정예약은_대면단계와_점유슬롯에_연결된다() {
+        jdbcTemplate.update("""
+                INSERT INTO conversation_session (session_id, user_id, started_at, status)
+                VALUES ('cs_reservation_migration', 'user-reservation-migration', CURRENT_TIMESTAMP, 'active')
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO task_instance
+                    (instance_id, user_id, task_type_id, session_id, status, created_at, current_step_id)
+                VALUES ('ti_reservation_migration', 'user-reservation-migration', 'FR-S-FIN-09',
+                        'cs_reservation_migration', 'in_progress', CURRENT_TIMESTAMP, 'st_fin_09_1')
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO task_step_progress (progress_id, instance_id, step_id, status)
+                VALUES ('pg_reservation_migration', 'ti_reservation_migration', 'st_fin_09_1', 'pending')
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO org_slot
+                    (slot_id, org_id, slot_date, start_time, end_time, capacity, available_count)
+                VALUES ('sl_reservation_migration', 'org_1', CURRENT_DATE,
+                        '09:00', '09:30', 2, 2)
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO reservation
+                    (reservation_id, user_id, step_progress_id, business_type, status,
+                     reserved_at, visit_datetime, optimized_yn, companion_yn)
+                VALUES ('rs_reservation_migration', 'user-reservation-migration',
+                        'pg_reservation_migration', 'FR-S-FIN-09', 'reserved',
+                        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE, FALSE)
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO reservation_slot (reservation_id, slot_id, slot_order)
+                VALUES ('rs_reservation_migration', 'sl_reservation_migration', 0)
+                """);
+
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM reservation r
+                JOIN task_step_progress tsp ON tsp.progress_id = r.step_progress_id
+                JOIN reservation_slot rs ON rs.reservation_id = r.reservation_id
+                JOIN org_slot os ON os.slot_id = rs.slot_id
+                WHERE r.reservation_id = 'rs_reservation_migration'
+                  AND rs.slot_order = 0
+                """, Integer.class)).isEqualTo(1);
+    }
+
 }
