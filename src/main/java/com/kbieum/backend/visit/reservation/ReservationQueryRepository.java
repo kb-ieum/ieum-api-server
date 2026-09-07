@@ -4,6 +4,7 @@ import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -89,10 +90,65 @@ public class ReservationQueryRepository {
         return rows.getFirst();
     }
 
+    public List<ReservationListItem> findReservations(String userId) {
+        return jdbcTemplate.query("""
+                SELECT r.reservation_id, r.status, r.business_type, tt.name AS business_name,
+                       o.org_id, o.name AS org_name, p.address, r.visit_datetime,
+                       r.optimized_yn, r.optimization_reason
+                FROM reservation r
+                JOIN task_type tt ON tt.task_type_id = r.business_type
+                JOIN reservation_slot rs
+                  ON rs.reservation_id = r.reservation_id AND rs.slot_order = 0
+                JOIN org_slot os ON os.slot_id = rs.slot_id
+                JOIN organization o ON o.org_id = os.org_id
+                JOIN place p ON p.place_id = o.place_id
+                WHERE r.user_id = ?
+                ORDER BY r.visit_datetime, r.reservation_id
+                """, (rs, rowNum) -> new ReservationListItem(
+                rs.getString("reservation_id"), rs.getString("status"),
+                rs.getString("business_type"), rs.getString("business_name"),
+                rs.getString("org_id"), rs.getString("org_name"), rs.getString("address"),
+                rs.getObject("visit_datetime", OffsetDateTime.class),
+                rs.getBoolean("optimized_yn"), rs.getString("optimization_reason")
+        ), userId);
+    }
+
+    public List<PendingVisit> findPendingVisits(String userId) {
+        return jdbcTemplate.query("""
+                SELECT ti.instance_id, tsp.progress_id, ti.task_type_id,
+                       tt.name AS business_name
+                FROM task_step_progress tsp
+                JOIN task_instance ti ON ti.instance_id = tsp.instance_id
+                JOIN task_step ts ON ts.step_id = tsp.step_id
+                JOIN task_type tt ON tt.task_type_id = ti.task_type_id
+                LEFT JOIN reservation r ON r.step_progress_id = tsp.progress_id
+                WHERE ti.user_id = ?
+                  AND ti.status = 'in_progress'
+                  AND tsp.status = 'pending'
+                  AND ts.expected_duration_min > 0
+                  AND r.reservation_id IS NULL
+                ORDER BY ti.created_at, ts.step_order, tsp.progress_id
+                """, (rs, rowNum) -> new PendingVisit(
+                rs.getString("instance_id"), rs.getString("progress_id"),
+                rs.getString("task_type_id"), rs.getString("business_name")
+        ), userId);
+    }
     public record DraftContext(String userId, String sessionId, String businessType,
                                String businessName, int expectedDurationMin) {
     }
 
     public record OrganizationView(String orgId, String name, String address, double lat, double lng) {
+    }
+
+    public record ReservationListItem(
+            String reservationId, String status, String businessType, String businessName,
+            String orgId, String orgName, String address, OffsetDateTime visitDatetime,
+            boolean optimized, String optimizationReason
+    ) {
+    }
+
+    public record PendingVisit(
+            String taskInstanceId, String stepProgressId, String businessType, String businessName
+    ) {
     }
 }

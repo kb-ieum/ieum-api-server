@@ -8,6 +8,7 @@ import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.visit.reservation.ReservationDraft;
 import com.kbieum.backend.visit.reservation.ReservationDraftService;
+import com.kbieum.backend.visit.reservation.ReservationQueryRepository;
 import com.kbieum.backend.visit.reservation.ReservationService;
 import java.security.Principal;
 import java.time.OffsetDateTime;
@@ -25,6 +26,8 @@ class ReservationControllerTest {
     private ReservationDraftService draftService;
     @Mock
     private ReservationService reservationService;
+    @Mock
+    private ReservationQueryRepository reservationQueryRepository;
     @Mock
 
     @InjectMocks
@@ -64,6 +67,27 @@ class ReservationControllerTest {
         assertThat(response.getStatusCode().value()).isEqualTo(202);
         assertThat(response.getBody()).isEqualTo(new ReservationAcceptedResponse("rq_1", 500));
     }
+
+    @Test
+    void 확정예약과_예약미정_대면단계를_함께_반환한다() {
+        var reserved = new ReservationQueryRepository.ReservationListItem(
+                "rs_1", "reserved", "FR-S-FIN-07", "통장 재발급",
+                "org_1", "KB국민은행 울진지점", "울진 주소",
+                OffsetDateTime.parse("2026-09-15T15:30:00+09:00"), false, null);
+        var pending = new ReservationQueryRepository.PendingVisit(
+                "ti_2", "pg_2", "FR-S-FIN-09", "대출 상담 예약");
+        when(reservationQueryRepository.findReservations("user_1")).thenReturn(java.util.List.of(reserved));
+        when(reservationQueryRepository.findPendingVisits("user_1")).thenReturn(java.util.List.of(pending));
+
+        ReservationListResponse response = controller.getReservations(principal);
+
+        assertThat(response.reservations()).singleElement()
+                .extracting(ReservationListResponse.Reservation::reservationId).isEqualTo("rs_1");
+        assertThat(response.pendingVisits()).singleElement()
+                .extracting(ReservationListResponse.PendingVisit::description)
+                .isEqualTo("예약을 아직 안 잡으셨어요");
+    }
+
 
 
     private static ReservationDraft draft() {

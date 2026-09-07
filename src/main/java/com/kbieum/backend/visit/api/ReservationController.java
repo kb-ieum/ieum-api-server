@@ -4,6 +4,7 @@ import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.visit.reservation.ReservationDraft;
 import com.kbieum.backend.visit.reservation.ReservationDraftService;
+import com.kbieum.backend.visit.reservation.ReservationQueryRepository;
 import com.kbieum.backend.visit.reservation.ReservationService;
 import java.security.Principal;
 import java.util.Map;
@@ -24,6 +25,15 @@ public class ReservationController {
 
     private final ReservationDraftService draftService;
     private final ReservationService reservationService;
+    private final ReservationQueryRepository reservationQueryRepository;
+
+    @GetMapping
+    public ReservationListResponse getReservations(Principal principal) {
+        String userId = requireUserId(principal);
+        return ReservationListResponse.from(
+                reservationQueryRepository.findReservations(userId),
+                reservationQueryRepository.findPendingVisits(userId));
+    }
 
     @GetMapping("/draft")
     public ReservationDraftResponse getDraft(Principal principal) {
