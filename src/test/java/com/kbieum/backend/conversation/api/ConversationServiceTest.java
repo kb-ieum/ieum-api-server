@@ -4,6 +4,7 @@ import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.contract.envelope.Envelope;
 import com.kbieum.backend.contract.port.TaskProgressPort;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
+import com.kbieum.backend.conversation.message.MessageStatus;
 import com.kbieum.backend.conversation.session.Session;
 import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.conversation.turn.ActionDispatcher;
@@ -13,6 +14,7 @@ import com.kbieum.backend.conversation.turn.TurnResultRegistry;
 import com.kbieum.backend.conversation.tts.TtsService;
 import com.kbieum.backend.nlu.catalog.ActionCatalogEntry;
 import com.kbieum.backend.nlu.catalog.ActionCatalogRepository;
+import com.kbieum.backend.nlu.llm.TurnParseRequest;
 import com.kbieum.backend.nlu.llm.TurnParseResult;
 import com.kbieum.backend.nlu.llm.TurnParser;
 import com.kbieum.backend.nlu.postprocess.PostprocessResult;
@@ -20,6 +22,7 @@ import com.kbieum.backend.nlu.postprocess.SttPostprocessor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -35,17 +38,24 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
  * 이슈 #28 완료 조건: {@code ConversationMockService}를 대신해 실제 파싱→큐잉→디스패치→조립을
  * 배선한 {@link ConversationService}가 각 분기에서 옳은 응답을 만드는지 검증한다.
  *
+ * <p>이슈 #37 완료 조건도 여기서 함께 검증한다: 새 세션이 {@code CONVERSATION_SESSION}에
+ * 영속되는지, 발화 접수·턴 완료 시점에 {@code CONVERSATION_MESSAGE}가 기록되는지,
+ * {@code buildEnvelope}이 최근 대화 이력을 LLM 파싱 요청에 실어 보내는지.
+ *
  * <p>외부 경계({@link TurnParser}·{@link ActionCatalogRepository}·{@link SttPostprocessor}·
- * {@link TtsService})만 목으로 세우고, {@link TaskQueueOrchestrator}·{@link ActionDispatcher}·
- * {@link TurnResultRegistry}·{@link SessionStore}는 실제 협력 객체를 그대로 조립한다 —
- * {@link ActionControllerTest}와 같은 방식이다.
+ * {@link TtsService}·{@link ConversationMessageService})만 목으로 세우고,
+ * {@link TaskQueueOrchestrator}·{@link ActionDispatcher}·{@link TurnResultRegistry}·
+ * {@link SessionStore}는 실제 협력 객체를 그대로 조립한다 — {@link ActionControllerTest}와
+ * 같은 방식이다.
  */
 @ExtendWith(MockitoExtension.class)
 class ConversationServiceTest {
@@ -141,6 +151,21 @@ class ConversationServiceTest {
     }
 
     @Test
+    void buildEnvelope은_최근_대화_이력을_조회해_LLM_파싱_요청에_그대로_싣는다() {
+        Session session = sessionStore.create("dev_1");
+        List<String> history = List.of("사용자: 안녕", "이음: 안녕하세요");
+        when(conversationMessageService.recentTurns(eq(session.getSessionId()), eq(3))).thenReturn(history);
+        when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(), "안녕하세요",
+                TurnParseResult.SafetyCategory.NORMAL, null));
+
+        service.buildEnvelope(session, "안녕");
+
+        ArgumentCaptor<TurnParseRequest> captor = ArgumentCaptor.forClass(TurnParseRequest.class);
+        verify(turnParser).parse(captor.capture());
+        assertThat(captor.getValue().recentTurns()).isEqualTo(history);
+    }
+
+    @Test
     void accept은_요청을_접수하고_처리가_끝나면_poll이_ready를_돌려준다() throws InterruptedException {
         when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(), "안녕",
                 TurnParseResult.SafetyCategory.NORMAL, null));
@@ -156,6 +181,21 @@ class ConversationServiceTest {
 
         assertThat(result.status()).isEqualTo(TurnPollResponse.Status.READY);
         assertThat(result.message()).isEqualTo(ResponseTemplates.GREETING);
+    }
+
+    @Test
+    void accept은_새_세션을_영속하고_발화_접수와_턴_완료_시점에_대화_이력을_기록한다() throws InterruptedException {
+        when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(), "안녕",
+                TurnParseResult.SafetyCategory.NORMAL, null));
+
+        MessageAcceptedResponse accepted = service.accept("dev_1", new MessageRequest("안녕하세요", null));
+        awaitReady(accepted.requestId());
+
+        verify(conversationMessageService).startSession(eq(accepted.sessionId()), eq("dev_1"), any());
+        verify(conversationMessageService).recordUserUtterance(
+                eq(accepted.sessionId()), eq(1), eq("안녕하세요"), eq(null), eq(null), any());
+        verify(conversationMessageService).recordAssistantUtterance(
+                eq(accepted.sessionId()), eq(1), eq(ResponseTemplates.GREETING), eq(MessageStatus.READY), eq(null), any(), any());
     }
 
     @Test

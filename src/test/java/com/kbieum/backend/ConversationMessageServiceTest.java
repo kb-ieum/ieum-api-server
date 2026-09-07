@@ -32,6 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>인터페이스 제출 결과는 새 row 없이 신호를 보낸 assistant 메시지에 사후 기록된다</li>
  *   <li>help_request는 user 메시지 row를 만들지 않는다</li>
  * </ul>
+ * 이슈 #37 완료 조건도 여기서 함께 검증한다: {@link ConversationMessageService#recentTurns}가
+ * 최근 N턴만 오래된 순으로 돌려주는지.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -108,6 +110,24 @@ class ConversationMessageServiceTest {
         assertThat(messages).filteredOn(m -> m.getTrigger() == MessageTrigger.HELP_REQUEST)
                 .hasSize(1)
                 .allSatisfy(m -> assertThat(m.getTurnSeq()).isEqualTo(1)); // ★ 직전 턴과 같은 turn_seq
+    }
+
+    @Test
+    void recentTurns은_최근_N턴만_오래된_순으로_사용자_이음_라벨을_붙여_돌려준다() {
+        String sessionId = newSessionId();
+        Instant now = Instant.now();
+        service.startSession(sessionId, "us_1", now);
+
+        service.recordUserUtterance(sessionId, 1, "턴1 발화", Map.of(), Map.of(), now);
+        service.recordAssistantUtterance(sessionId, 1, "턴1 응답", MessageStatus.READY, null, now, now);
+        service.recordUserUtterance(sessionId, 2, "턴2 발화", Map.of(), Map.of(), now.plusSeconds(1));
+        service.recordAssistantUtterance(sessionId, 2, "턴2 응답", MessageStatus.READY, null, now.plusSeconds(1), now.plusSeconds(1));
+        service.recordUserUtterance(sessionId, 3, "턴3 발화", Map.of(), Map.of(), now.plusSeconds(2));
+        service.recordAssistantUtterance(sessionId, 3, "턴3 응답", MessageStatus.READY, null, now.plusSeconds(2), now.plusSeconds(2));
+
+        List<String> recent = service.recentTurns(sessionId, 2); // ★ 턴1은 빠지고 턴2·3만, 오래된 순
+
+        assertThat(recent).containsExactly("사용자: 턴2 발화", "이음: 턴2 응답", "사용자: 턴3 발화", "이음: 턴3 응답");
     }
 
     private static String newSessionId() {
