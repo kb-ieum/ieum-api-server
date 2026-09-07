@@ -31,10 +31,7 @@
 
 ```bash
 cp .env.example .env            # 값 채우기 (OPENAI_API_KEY, SOLAPI_*, DB_PASSWORD, POSTGRES_PASSWORD …)
-# 직접 작성한 .env를 현재 셸 환경변수로 읽는다 (공백 포함 값은 따옴표로 감싼다).
-set -a
-source .env
-set +a
+export $(grep -v '^#' .env | xargs)
 docker compose up -d            # PostgreSQL 18 (ieum/ieum, 5432)
 ./gradlew bootRun --args='--spring.profiles.active=local'
 ```
@@ -46,23 +43,6 @@ docker compose up -d            # PostgreSQL 18 (ieum/ieum, 5432)
 - 앱 인스턴스는 **1개**로 고정한다(세션 인메모리·TTS 오디오 로컬 파일).
 
 ### 환경변수
-
-`.env.example`은 예시이고 `.env`는 Git에서 제외되는 로컬 파일이다. Spring Boot가 `.env`를
-자동으로 읽지는 않으므로 위 명령이나 IDE의 실행 환경변수 설정으로 주입한다.
-Docker Compose가 읽는 `.env`는 컨테이너 설정용이며 앱 프로세스에 자동 전달되지 않는다.
-`DB_PASSWORD`와 `POSTGRES_PASSWORD`는 같게 설정한다.
-선택 변수는 기본값을 사용하려면 빈 값으로 설정하지 말고 해당 줄을 주석 처리한다.
-
-배포용 비밀값을 로컬 `.env`나 Git에 미리 넣을 필요는 없다. 배포 방식이 정해지면 서버의
-환경변수/비밀 저장소에서 주입한다. GitHub Actions를 사용한다면 필요한 값은 해당 배포
-Environment의 Secrets에 두고, 워크플로가 실제 실행 환경으로 전달하도록 구성한다.
-현재 `compose.yaml`은 로컬 DB용이며 배포 워크플로·운영 프로파일은 아직 없다.
-Firebase JSON은 서버의 저장소 밖 경로에 두거나 비밀 파일로 마운트하고
-`FCM_CREDENTIALS_PATH`에는 그 경로를 지정한다. 이 변수의 실제 SDK 연결은 FCM 구현 시 추가한다.
-
-테스트는 `.env`나 실제 OpenAI 키 없이 실행한다. `./gradlew test`는 Docker의 PostgreSQL 18
-테스트 컨테이너를 사용하며, 판정 계산부만 검증하려면
-`./gradlew test --tests 'com.kbieum.backend.channel.rule.*'`로 실행할 수 있다.
 
 | 변수 | 용도 | 없으면 |
 |---|---|---|
@@ -130,7 +110,6 @@ com.kbieum.backend
 | `docs/00-start-here.md` | 읽는 순서, 레인별 첫 문서, "이 값 뭐였지" 빠른 참조 |
 | `docs/01~09-*.md` | 제품 컨텍스트 · 용어/ID · API 규약 · 엔드포인트 48개 · `next.data` 스키마 · 판정 규칙 · 상수 · 범위/목 · 정책 |
 | `docs/backend/01~09-*.md` | 아키텍처 · contract · DB · 대화 파이프라인 · 인증 · 금융 · 판정/방문/일정 · 시드/설정 · 빌드 순서 |
-| `docs/backend/10-be-b-api-plan.md` | B 담당 API 상세, 도메인 구현 순서, 현재 구현 범위 |
 | 노션 | [이음 서비스 명세](https://app.notion.com/p/3d421aaa2bcb81eebbbfd6e4f98aa30a) — [9. API 명세](https://app.notion.com/p/3d421aaa2bcb819cb268e6487fb3320c) · [8. ERD](https://app.notion.com/p/3d421aaa2bcb81678c47d41dcb6b58ef) · [6. 아키텍처](https://app.notion.com/p/3d421aaa2bcb8116820cf4d3b1345dc2) · [7. 파이프라인](https://app.notion.com/p/3d421aaa2bcb81d3a113e1359f8ba657) · [3. 정책](https://app.notion.com/p/3d421aaa2bcb814eabbdc91b315ccb5d) · [10. 용어집](https://app.notion.com/p/3d421aaa2bcb81469c63db5cb594cae8) |
 
 저장소 안의 `docs/`와 노션이 어긋나면 **노션이 팀의 합의본**이고, 이 저장소의 `docs/`를 맞춘 뒤 코드를 고친다.

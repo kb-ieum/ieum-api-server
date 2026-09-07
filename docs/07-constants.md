@@ -118,11 +118,6 @@
 
 ## 3. CHN-02 개인화 점수
 
-구현 설정 대응: `app.channel.min-score=0`, `max-score=100`, `max-static-score=70`은 아래 공식의 범위다.
-필드 타입 난이도는 `app.channel.difficulty.field-weights.<type>`으로 바인딩한다
-(`account_no`의 설정 키는 `account-no`). 값은 1절 표와 같으며, 게이트 난이도는
-`ACTION_MASTER.difficulty_weight`에서 판정 입력으로 전달한다.
-
 ```
 score = 30(기본) + 정적프로필(0~70) + 실시간신호(감점) − 업무난이도 × 1.5
         → 0~100 clamp
@@ -316,10 +311,6 @@ score = 30(기본) + 정적프로필(0~70) + 실시간신호(감점) − 업무�
 | `app.tts.audio-ttl` | `30m` | 6절 TTS 오디오 파일 수명 | `conversation/tts` |
 | `app.tts.storage-path` | `./tts-audio` | `docs/08-scope-and-mocks.md` 5절 (로컬 파일시스템) | `conversation/tts` |
 | `app.tts.speed` | 🔲 **미정** — 리허설에서 정한다 | 6절 "기본보다 느리게" | `conversation/tts` |
-| `app.channel.min-score` / `max-score` | `0` / `100` | 3절 점수 범위 | `channel/rule` |
-| `app.channel.max-static-score` | `70` | 3절 정적 프로필 범위 | `channel/rule` |
-| `app.channel.difficulty.field-weights.{text,ref,money,date,time,datetime,enum,account-no}` | 각 `1` | 1절 필드 타입 난이도 | `channel/rule` |
-| `app.channel.difficulty.field-weights.place` / `choice` | `2` / `3` | 1절 필드 타입 난이도 | `channel/rule` |
 | `app.channel.base-score` | `30` | 3절 기본점수 | `channel/rule` |
 | `app.channel.threshold` | `55` | 3절 임계값 | `channel/rule` |
 | `app.channel.no-history-success-score` | `22` | 3절 이력 없을 때 성공률 배점 | `channel/rule` |

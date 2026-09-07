@@ -7,9 +7,14 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class ChannelScoreConfigurationTests {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withInitializer(context -> ChannelTestFixtures.environment().getPropertySources()
-                    .forEach(source -> context.getEnvironment().getPropertySources().addLast(source)))
-            .withUserConfiguration(ChannelScoreConfiguration.class, ChannelScoreEvaluator.class);
+            .withUserConfiguration(ChannelScoreConfiguration.class, ChannelScoreEvaluator.class)
+            .withPropertyValues(
+                    "app.channel.base-score=30",
+                    "app.channel.threshold=55",
+                    "app.channel.retry-penalty=6",
+                    "app.channel.confusion-penalty=8",
+                    "app.channel.help-penalty=8",
+                    "app.channel.difficulty-factor=1.5");
 
     @Test
     void 재시도_감점_설정이_실제_계산에_반영된다() {

@@ -3,31 +3,18 @@ package com.kbieum.backend.channel.rule;
 import com.kbieum.backend.channel.master.ChannelTask;
 import com.kbieum.backend.channel.master.ChannelTask.*;
 import com.kbieum.backend.contract.action.ActionId;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import java.util.EnumMap;
 import java.util.List;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.boot.env.YamlPropertySourceLoader;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.mock.env.MockEnvironment;
 
 final class ChannelTestFixtures {
     private ChannelTestFixtures() {}
 
-    static MockEnvironment environment() {
-        var environment = new MockEnvironment();
-        try {
-            new YamlPropertySourceLoader().load("app", new ClassPathResource("application.yaml"))
-                    .forEach(source -> environment.getPropertySources().addLast(source));
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-        return environment;
-    }
-
     static ChannelRuleEvaluator rules() {
-        return new ChannelRuleEvaluator(Binder.get(environment())
-                .bind("app.channel.difficulty", ChannelRuleProperties.class).orElseThrow(IllegalStateException::new));
+        var weights = new EnumMap<FieldType, Integer>(FieldType.class);
+        for (FieldType type : FieldType.values()) weights.put(type, 1);
+        weights.put(FieldType.PLACE, 2);
+        weights.put(FieldType.CHOICE, 3);
+        return new ChannelRuleEvaluator(weights);
     }
 
     static Action action(ActionId id, boolean feasible, Field... fields) {

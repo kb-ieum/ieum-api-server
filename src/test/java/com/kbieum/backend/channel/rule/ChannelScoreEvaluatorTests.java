@@ -8,14 +8,13 @@ import com.kbieum.backend.channel.master.ChannelTask.Domain;
 import com.kbieum.backend.channel.rule.ChannelScoreEvaluator.Signals;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.context.properties.bind.Binder;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ChannelScoreEvaluatorTests {
-    private final ChannelScoreEvaluator evaluator = new ChannelScoreEvaluator(Binder.get(environment())
-            .bind("app.channel", ChannelScoreProperties.class).orElseThrow(IllegalStateException::new));
+    private final ChannelScoreEvaluator evaluator = new ChannelScoreEvaluator(
+            new ChannelScoreProperties(30, 55, 6, 8, 8, 1.5));
     private final Optional<ChannelPlan> transferPlan = rules().evaluate(transfer());
 
     @ParameterizedTest
@@ -51,7 +50,7 @@ class ChannelScoreEvaluatorTests {
     void 점수는_하한과_상한을_넘지않는다() {
         assertThat(evaluator.evaluate(transferPlan, "transfer", 0, new Signals(Integer.MAX_VALUE, 1, 1), false)
                 .orElseThrow().score()).isZero();
-        var tuned = new ChannelScoreEvaluator(new ChannelScoreProperties(40, 55, 6, 8, 8, 1.5, 0, 100, 70));
+        var tuned = new ChannelScoreEvaluator(new ChannelScoreProperties(40, 55, 6, 8, 8, 1.5));
         assertThat(tuned.evaluate(transferPlan, "transfer", 70, new Signals(0, 0, 0), false).orElseThrow().score()).isEqualTo(100);
     }
 

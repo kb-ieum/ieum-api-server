@@ -6,6 +6,9 @@ import org.springframework.stereotype.Component;
 /** CHN-02 계산부. 정적 프로필 집계와 인스턴스별 재제안 억제 플래그 저장은 호출자 책임이다. */
 @Component
 public class ChannelScoreEvaluator {
+    private static final double MIN_SCORE = 0;
+    private static final double MAX_SCORE = 100;
+    private static final double MAX_STATIC_PROFILE_SCORE = 70;
     private final ChannelScoreProperties properties;
 
     public ChannelScoreEvaluator(ChannelScoreProperties properties) { this.properties = properties; }
@@ -24,7 +27,9 @@ public class ChannelScoreEvaluator {
         var current = plan.get().steps().stream().filter(step -> step.step().id().equals(currentStepId))
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("업무에 없는 단계입니다"));
         if (current.channel() == ChannelPlan.Channel.IN_PERSON) return Optional.empty();
-        if (!Double.isFinite(staticProfileScore) || staticProfileScore < 0 || staticProfileScore > properties.maxStaticScore()) {
+        if (!Double.isFinite(staticProfileScore)
+                || staticProfileScore < MIN_SCORE
+                || staticProfileScore > MAX_STATIC_PROFILE_SCORE) {
             throw new IllegalArgumentException("정적 프로필 점수 범위를 벗어났습니다");
         }
         double raw = properties.baseScore() + staticProfileScore
@@ -32,7 +37,7 @@ public class ChannelScoreEvaluator {
                 - signals.confusion() * properties.confusionPenalty()
                 - signals.help() * properties.helpPenalty()
                 - plan.get().difficulty() * properties.difficultyFactor();
-        double score = Math.clamp(raw, properties.minScore(), properties.maxScore());
+        double score = Math.clamp(raw, MIN_SCORE, MAX_SCORE);
         return Optional.of(new Evaluation(score, score < properties.threshold() && !continueRemotely));
     }
 }
