@@ -84,6 +84,7 @@ app:
   auth:
     access-token-ttl: 30m
     refresh-token-ttl: 14d
+    jwt-secret: ${JWT_SECRET:}
     biometric-challenge-ttl: 60s
     ticket-ttl: 300s               # SMS 검증 → 가입/로그인/계좌연동을 잇는 티켓
     # ★ PIN·OTP 재시도 제한을 두지 않는다. 실패 카운트를 세는 설정이 여기 생기면 안 된다.

@@ -22,16 +22,17 @@ class TicketStoreTest {
         String ticket = store.issue("01011110001", OtpPurpose.SIGNUP);
 
         assertThat(ticket).startsWith("tk_");
-        assertThat(store.find(ticket)).isPresent();
-        assertThat(store.find(ticket).get().phoneNumber()).isEqualTo("01011110001");
-        assertThat(store.find(ticket).get().purpose()).isEqualTo(OtpPurpose.SIGNUP);
+        TicketStore.Entry entry = store.consume(ticket).orElseThrow();
+        assertThat(entry.phoneNumber()).isEqualTo("01011110001");
+        assertThat(entry.purpose()).isEqualTo(OtpPurpose.SIGNUP);
+        assertThat(store.consume(ticket)).isEmpty();
     }
 
     @Test
     void 존재하지_않는_ticket은_빈_값이다() {
         TicketStore store = new TicketStore(PROPERTIES, Clock.systemUTC());
 
-        assertThat(store.find("tk_no_such_ticket")).isEmpty();
+        assertThat(store.consume("tk_no_such_ticket")).isEmpty();
     }
 
     @Test
@@ -42,7 +43,7 @@ class TicketStoreTest {
 
         clock.advance(Duration.ofSeconds(301));
 
-        assertThat(store.find(ticket)).isEmpty();
+        assertThat(store.consume(ticket)).isEmpty();
     }
 
     private static final class MutableClock extends Clock {
