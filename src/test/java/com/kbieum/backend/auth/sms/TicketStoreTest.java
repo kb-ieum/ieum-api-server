@@ -41,7 +41,7 @@ class TicketStoreTest {
         TicketStore store = new TicketStore(PROPERTIES, clock);
         String ticket = store.issue("01011110001", OtpPurpose.SIGNUP);
 
-        clock.advance(Duration.ofSeconds(301));
+        clock.advance(Duration.ofSeconds(300));
 
         assertThat(store.consume(ticket)).isEmpty();
     }

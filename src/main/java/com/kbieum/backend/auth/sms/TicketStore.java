@@ -46,7 +46,7 @@ public class TicketStore {
             return Optional.empty();
         }
         Entry entry = tickets.remove(ticket);
-        if (entry == null || clock.instant().isAfter(entry.expiresAt())) {
+        if (entry == null || !clock.instant().isBefore(entry.expiresAt())) {
             return Optional.empty();
         }
         return Optional.of(entry);
