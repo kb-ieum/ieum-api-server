@@ -116,6 +116,9 @@ app:
 
   # CHN-02 개인화 점수 — docs/07-constants.md 3절
   channel:
+    min-score: 0
+    max-score: 100
+    max-static-score: 70
     base-score: 30
     threshold: 55                  # 미만이면 대면 전환 제안 (★ 조용히 전환하지 않는다)
     no-history-success-score: 22   # 과거 이력이 없을 때의 성공률 배점
@@ -124,6 +127,18 @@ app:
     help-penalty: 8
     difficulty-factor: 1.5
     guardian-score: 10             # 보호자 개입 요인 — 해커톤에서는 항상 만점 고정
+    difficulty:
+      field-weights:
+        text: 1
+        ref: 1
+        money: 1
+        date: 1
+        time: 1
+        datetime: 1
+        enum: 1
+        account-no: 1
+        place: 2
+        choice: 3
 
   # VISIT-02/03 방문 최적화 — docs/07-constants.md 2·5절
   visit:
