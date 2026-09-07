@@ -3,6 +3,7 @@ package com.kbieum.backend.conversation.api;
 import com.kbieum.backend.contract.envelope.Envelope;
 import com.kbieum.backend.conversation.session.Session;
 import com.kbieum.backend.conversation.session.SessionStore;
+import com.kbieum.backend.conversation.turn.TurnResultRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>다음 이슈들이 이 클래스를 대체한다:
  * <ul>
  *   <li>이슈 #4 — LLM 턴 파싱이 고정 응답 문구를 대체</li>
- *   <li>이슈 #6 — ActionHandler 디스패치가 이 서비스 전체를 대체</li>
+ *   <li>이슈 #6 — ActionHandler 디스패치({@code conversation/turn})가 이 서비스 전체를
+ *       대체한다. 그 전까지는 발화 접수·목 폴링만 여기서 하고, action 완료로 이미 준비된
+ *       결과는 {@link TurnResultRegistry}에서 함께 확인한다.</li>
  * </ul>
  *
  * <p>세션은 {@link SessionStore}(이슈 #2)가 유휴 30분 TTL로 관리한다. 인증이 아직 없어
@@ -35,14 +38,16 @@ public class ConversationMockService {
     private static final Duration MOCK_PROCESSING_DELAY = Duration.ofMillis(800);
 
     private final SessionStore sessionStore;
+    private final TurnResultRegistry turnResultRegistry;
     private final Map<String, String> sessionIdByDevice = new ConcurrentHashMap<>();
     private final Map<String, PendingTurn> pendingTurns = new ConcurrentHashMap<>();
 
     @Value("${app.session.poll-after-ms}")
     private long pollAfterMs;
 
-    public ConversationMockService(SessionStore sessionStore) {
+    public ConversationMockService(SessionStore sessionStore, TurnResultRegistry turnResultRegistry) {
         this.sessionStore = sessionStore;
+        this.turnResultRegistry = turnResultRegistry;
     }
 
     public MessageAcceptedResponse accept(String deviceId, MessageRequest request) {
@@ -68,6 +73,10 @@ public class ConversationMockService {
     }
 
     public TurnPollResponse poll(String requestId) {
+        var resolved = turnResultRegistry.find(requestId);
+        if (resolved.isPresent()) {
+            return TurnPollResponse.ready(resolved.get());
+        }
         PendingTurn turn = pendingTurns.get(requestId);
         if (turn == null) {
             return TurnPollResponse.failed("요청을 찾을 수 없어요. 다시 말씀해 주시겠어요?");
