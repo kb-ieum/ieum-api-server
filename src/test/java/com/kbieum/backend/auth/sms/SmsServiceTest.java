@@ -38,7 +38,7 @@ class SmsServiceTest {
         SolapiClient solapiClient = mock(SolapiClient.class);
         UserRepository userRepository = mock(UserRepository.class);
         when(userRepository.findByPhoneNumber("01011110001")).thenReturn(java.util.Optional.of(
-                new User("us_1", "01011110001", NOW)));
+                new User("us_1", "01011110001", "홍길동", NOW, null)));
         SmsService service = newService(properties, userRepository, solapiClient);
 
         SmsService.SendResult sent = service.send("01011110001", OtpPurpose.SIGNUP);

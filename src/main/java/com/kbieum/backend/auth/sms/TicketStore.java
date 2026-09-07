@@ -14,11 +14,10 @@ import org.springframework.stereotype.Component;
  * 확인됐다"를 이어받을 수 있게 한다(docs/backend/05-auth.md 6-1절). 소유 테이블 없음 —
  * OTP와 마찬가지로 인메모리다.
  *
- * <p>이 이슈(SMS 발급·검증)는 발급까지만 담당한다. 가입/로그인 이슈가 {@link #find}로
- * 전화번호·목적을 재검증하고 소비(단발성 처리)하는 방식을 정한다 — 여기서 미리 정하지 않는다.
+ * <p>가입·로그인 같은 후속 요청은 {@link #consume(String)}으로 ticket을 한 번만 사용한다.
  */
 @Component
-class TicketStore {
+public class TicketStore {
 
     private final Map<String, Entry> tickets = new ConcurrentHashMap<>();
     private final Duration ticketTtl;
@@ -36,9 +35,17 @@ class TicketStore {
         return ticket;
     }
 
-    /** @return 만료 전이면 발급 당시의 전화번호·목적, 없거나 만료됐으면 empty. */
-    Optional<Entry> find(String ticket) {
-        Entry entry = tickets.get(ticket);
+    /**
+     * ticket을 조회와 동시에 제거한다. 동시 요청이 와도 {@link ConcurrentHashMap#remove(Object)}에서
+     * 하나만 값을 얻으므로 같은 ticket으로 가입을 두 번 수행할 수 없다.
+     *
+     * @return 만료 전이면 발급 당시의 전화번호·목적, 없거나 이미 소비됐거나 만료됐으면 empty
+     */
+    public Optional<Entry> consume(String ticket) {
+        if (ticket == null) {
+            return Optional.empty();
+        }
+        Entry entry = tickets.remove(ticket);
         if (entry == null || clock.instant().isAfter(entry.expiresAt())) {
             return Optional.empty();
         }
@@ -49,6 +56,6 @@ class TicketStore {
         return ticketTtl;
     }
 
-    record Entry(String phoneNumber, OtpPurpose purpose, Instant expiresAt) {
+    public record Entry(String phoneNumber, OtpPurpose purpose, Instant expiresAt) {
     }
 }

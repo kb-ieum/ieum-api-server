@@ -52,7 +52,7 @@ class AuthPersistenceTest {
     @Autowired JdbcTemplate jdbc;
 
     private void registerDevice() {
-        users.saveAndFlush(new User("auth-test-user", "test-phone", NOW));
+        users.saveAndFlush(new User("auth-test-user", "test-phone", "테스트", NOW, null));
         devices.saveAndFlush(new Device("auth-test-device", "auth-test-user", NOW));
     }
 
@@ -205,8 +205,8 @@ class AuthPersistenceTest {
 
     @Test
     void phoneNumberIsUnique() {
-        users.saveAndFlush(new User("first", "same-phone", NOW));
-        assertThatThrownBy(() -> users.saveAndFlush(new User("second", "same-phone", NOW)))
+        users.saveAndFlush(new User("first", "same-phone", "첫째", NOW, null));
+        assertThatThrownBy(() -> users.saveAndFlush(new User("second", "same-phone", "둘째", NOW, null)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -223,7 +223,7 @@ class AuthPersistenceTest {
     @Test
     void credentialUserMustOwnDevice() {
         registerDevice();
-        users.saveAndFlush(new User("other-user", "other-phone", NOW));
+        users.saveAndFlush(new User("other-user", "other-phone", "다른 사용자", NOW, null));
         assertThatThrownBy(() -> credentials.saveAndFlush(AuthCredential.pin(
                 "wrong-owner", "other-user", "auth-test-device", "hash", NOW)))
                 .isInstanceOf(DataIntegrityViolationException.class);

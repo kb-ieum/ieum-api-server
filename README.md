@@ -49,6 +49,7 @@ docker compose up -d            # PostgreSQL 18 (ieum/ieum, 5432)
 | `OPENAI_API_KEY` (`OPENAI_CHAT_MODEL` 선택) | LLM | 모든 대화 불가 |
 | `TYPECAST_API_KEY` | TTS | 음성 없이 텍스트만(`audio_url: null`) |
 | `SOLAPI_API_KEY` / `SOLAPI_API_SECRET` / `SOLAPI_SENDER_NUMBER` | SMS | 회원가입·로그인 불가 (발신번호는 **사전 등록** 필수) |
+| `JWT_SECRET` | Access Token 서명(32바이트 이상) | 회원가입·로그인 세션 발급 불가 |
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` / `POSTGRES_PASSWORD` | PostgreSQL | 기동 실패 |
 | `FCM_CREDENTIALS_PATH` | Firebase 서비스 계정 JSON | 일정 알림 불가 |
 
