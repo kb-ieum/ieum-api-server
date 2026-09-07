@@ -26,7 +26,7 @@ services:
     ports:
       - '5432:5432'
     volumes:
-      - ieum-db-data:/var/lib/postgresql/data
+      - ieum-db-data:/var/lib/postgresql
     healthcheck:
       # 앱이 붙기 전에 DB가 실제로 준비됐는지 확인한다.
       # Flyway가 기동 직후 마이그레이션을 돌리므로 이게 없으면 첫 기동이 종종 실패한다.
