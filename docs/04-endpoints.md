@@ -106,8 +106,8 @@
 // 요청 { "challenge": "ch_9f2a...", "signature": "MEUCIQD..." }
 // 200 — /auth/login/pin과 동일 본문
 ```
-> ⚠️ 해커톤 축소 구현: 실제 서명 검증을 하지 않고 **그 기기의 credential 등록 여부만 확인**
-> 한다 (`docs/08-scope-and-mocks.md` 참고).
+서버는 challenge를 한 번만 소비하고, 해당 기기에 등록된 공개키로
+`SHA256withECDSA` 서명을 검증한다 (`docs/08-scope-and-mocks.md` 참고).
 
 #### `POST /auth/token/refresh`
 ```jsonc

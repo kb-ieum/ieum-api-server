@@ -4,9 +4,9 @@
  * <p>{@code AUTH_CREDENTIAL}. PIN은 <b>BCrypt 해시</b>({@code BCryptPasswordEncoder} 빈을
  * 그대로 쓴다 — 해시를 직접 구현하지 않는다), 생체는 <b>공개키만</b> 서버에 둔다.
  *
- * <p>⚠️ <b>해커톤 축소</b>: 생체는 서명 검증을 <b>생략</b>하고 그 기기의 credential 등록
- * 여부만 확인한다. 보안 강도가 낮아지는 선택이지만 전부 목데이터라 감수한다.
- * <b>PIN은 축소 없이 그대로 간다 — 데모의 주 인증 경로는 PIN이다.</b>
+ * <p>생체인증은 Android Keystore가 보관한 P-256 개인키로 일회성 challenge에 서명하고,
+ * 서버가 이 테이블의 공개키로 {@code SHA256withECDSA} 서명을 검증한다.
+ * 공개키는 X.509 DER를 padding 없는 Base64URL로 인코딩한다.
  *
  * <p>★ 원시 생체정보·매칭 결과는 서버로 오지 않는다.
  *
