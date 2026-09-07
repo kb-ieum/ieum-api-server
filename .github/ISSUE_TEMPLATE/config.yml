@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 노션 — 이음 서비스 명세
+    url: https://app.notion.com/p/3d421aaa2bcb81eebbbfd6e4f98aa30a
+    about: 팀 합의 명세 원본. 명세 자체를 논의/수정할 때는 여기서 먼저 진행한다.

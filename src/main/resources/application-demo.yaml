@@ -1,0 +1,34 @@
+####################################################################
+# demo — 시연용
+#   ./gradlew bootRun --args='--spring.profiles.active=demo'
+#
+# ⚠️ 시연 중 앱을 재시작하면 진행 중이던 대화 세션과 예약 초안이 사라진다.
+#   리허설은 재시작하지 않는 것을 전제로 한다.
+# ⚠️ 앱 인스턴스는 1개로 고정한다 — 세션이 인메모리라 스케일아웃하면 깨진다.
+####################################################################
+
+spring:
+  jpa:
+    properties:
+      hibernate:
+        show_sql: false
+
+app:
+  sms:
+    # ★ 실제 SOLAPI로 보내면 시연 기기로 문자를 받아야 하고 통신 상태에 데모가 걸린다.
+    #   🔲 실제 발송을 한 번은 보여줄지(실현가능성 근거)는 팀 판단 — 보여주려면 이 값을 비운다.
+    bypass-code: "000000"
+
+  finance:
+    mock:
+      # 실패 흐름을 시연할 때만 바꾼다. 기본은 정상 경로.
+      failure-mode: none
+
+  seed:
+    # 시나리오 1이 실패했을 때 켜는 대비책. 리허설에서 켜고 끄는 것을 미리 연습해 둔다.
+    hospital-schedule: false
+
+logging:
+  level:
+    com.kbieum.backend: INFO
+    org.hibernate.SQL: WARN

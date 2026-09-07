@@ -1,0 +1,27 @@
+####################################################################
+# local — 개발 머신에서 돌릴 때
+#   ./gradlew bootRun --args='--spring.profiles.active=local'
+####################################################################
+
+spring:
+  jpa:
+    properties:
+      hibernate:
+        # 개발 중 쿼리 확인용. demo에서는 끈다
+        show_sql: true
+
+app:
+  sms:
+    # ★ 데모 편의 우회로 — 이 코드를 넣으면 SOLAPI를 거치지 않고 통과한다.
+    #   실제 발송을 시험하려면 이 값을 비우고 SOLAPI_* 환경변수를 채운다.
+    bypass-code: "000000"
+
+  seed:
+    # 시나리오 5(방문 최적화)를 시나리오 1 없이 시험하고 싶을 때만 true
+    hospital-schedule: false
+
+logging:
+  level:
+    com.kbieum.backend: DEBUG
+    org.springframework.web: INFO
+    org.hibernate.SQL: DEBUG

@@ -1,0 +1,57 @@
+####################################################################
+# 이음 백엔드 로컬 인프라
+#
+#   docker compose up -d          # DB 기동
+#   docker compose down           # 중지 (데이터 유지)
+#   docker compose down -v        # ★ 볼륨까지 삭제 → 다음 기동 때 Flyway가
+#                                 #   스키마 + 시드를 처음부터 다시 만든다.
+#                                 #   데모가 그대로 복구되는지 확인하는 방법이다.
+#
+# ⚠️ 앱은 compose로 띄우지 않는다 — ./gradlew bootRun으로 돌린다.
+#   Boot의 docker-compose 지원도 꺼두었다(application.yaml).
+####################################################################
+
+services:
+  db:
+    image: 'postgres:18'
+    container_name: ieum-db
+    environment:
+      POSTGRES_DB: ieum
+      POSTGRES_USER: ieum
+      # .env의 POSTGRES_PASSWORD를 읽는다. 없으면 로컬 기본값.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ieum}
+      # 한국어 정렬·시각 표기를 서버와 맞춘다
+      TZ: Asia/Seoul
+      PGTZ: Asia/Seoul
+    ports:
+      - '5432:5432'
+    volumes:
+      - ieum-db-data:/var/lib/postgresql/data
+    healthcheck:
+      # 앱이 붙기 전에 DB가 실제로 준비됐는지 확인한다.
+      # Flyway가 기동 직후 마이그레이션을 돌리므로 이게 없으면 첫 기동이 종종 실패한다.
+      test: ['CMD-SHELL', 'pg_isready -U ieum -d ieum']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  # ── (선택) HTTPS 종단 · 실기기 접속용 ────────────────────────────
+  # 실기기에서 붙을 때 http로도 충분하면 켜지 않아도 된다.
+  # 켜려면 nginx.conf와 인증서를 먼저 준비한다.
+  #
+  # nginx:
+  #   image: 'nginx:alpine'
+  #   container_name: ieum-nginx
+  #   depends_on:
+  #     - db
+  #   ports:
+  #     - '443:443'
+  #   volumes:
+  #     - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+  #     - ./nginx/certs:/etc/nginx/certs:ro
+  #   restart: unless-stopped
+
+volumes:
+  ieum-db-data:

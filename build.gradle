@@ -1,0 +1,90 @@
+// 이음 (2026 KB IT's Your Life 해커톤) — 백엔드 API 서버
+//
+// ★ [추가] 주석이 붙은 줄이 Spring Initializr 산출물에 더한 것이다.
+//   나머지는 Initializr가 만든 그대로이므로, 원본과 다르면 원본을 따른다.
+
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.1.1'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.kbieum'
+version = '0.0.1-SNAPSHOT'
+description = 'ieum-api-server'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+ext {
+	set('springAiVersion', "2.0.1")   // Spring Boot 4.1.1과 호환 확인됨
+}
+
+dependencies {
+	// ── 웹 · 보안 · 운영 ────────────────────────────────────────────────
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'      // REST 컨트롤러 (Boot 4에서는 -web이 아니라 -webmvc)
+	implementation 'org.springframework.boot:spring-boot-starter-security'    // JWT 필터 하나. 인가 규칙은 두지 않는다
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'    // health · info만 노출 (application.yaml)
+	implementation 'org.springframework.boot:spring-boot-starter-restclient'  // Typecast TTS 호출
+	implementation 'org.springframework.boot:spring-boot-starter-validation'  // [추가] 요청 DTO @Valid — 400 VALIDATION_ERROR의 출처
+
+	// ── 영속 · 마이그레이션 ─────────────────────────────────────────────
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'    // 엔티티·리포지토리
+	implementation 'org.springframework.boot:spring-boot-starter-jdbc'        // data-jpa에 이미 포함(중복) — Initializr 산출물이라 그대로 둔다. JdbcTemplate을 직접 쓸 일이 없으면 지워도 무방
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'      // 스키마 + 시드 (레인별 버전 대역 V1xx/V2xx/V3xx)
+	implementation 'org.flywaydb:flyway-database-postgresql'                  // Flyway의 PostgreSQL 방언 (Flyway 10+에서 별도 아티팩트)
+	runtimeOnly 'org.postgresql:postgresql'                                   // PostgreSQL 18 드라이버
+
+	// ── 외부 연동 ──────────────────────────────────────────────────────
+	implementation 'org.springframework.ai:spring-ai-starter-model-openai'    // LLM 턴 파싱 (구조화 출력). 턴당 1회 호출
+	implementation 'net.nurigo:sdk:4.3.2'                                     // [추가] SOLAPI — SMS 발송만. OTP 생성·검증은 우리 서버 몫
+	implementation 'com.google.firebase:firebase-admin:9.10.0'                // [추가] FCM 푸시 — 일정 알림 · transfer_resolved
+
+	// ── 토큰 (JJWT) ────────────────────────────────────────────────────
+	implementation 'io.jsonwebtoken:jjwt-api:0.13.0'                          // [추가] Access/Refresh 토큰 발급·검증 (컴파일 시점에는 api만)
+	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'                            // [추가] 구현체 — 런타임에만 필요
+	runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'                         // [추가] JSON 직렬화 어댑터
+
+	// ── 문서 ───────────────────────────────────────────────────────────
+	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.0'  // Swagger UI. 🔲 Day 0 확인: Boot 4.1.1에서 기동되는지 (안 되면 이 줄만 주석 처리하고 진행)
+
+	// ── 개발 편의 ──────────────────────────────────────────────────────
+	compileOnly 'org.projectlombok:lombok'                                    // 엔티티·서비스의 @Getter/@RequiredArgsConstructor/@Slf4j만. @Data·@Setter 금지
+	annotationProcessor 'org.projectlombok:lombok'
+	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'  // app.* 설정 키 자동완성
+	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'     // application.yaml에서 spring.docker-compose.enabled=false로 꺼둔다
+	developmentOnly 'org.springframework.ai:spring-ai-spring-boot-docker-compose'
+
+	// ── 테스트 ─────────────────────────────────────────────────────────
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+	testImplementation 'org.springframework.ai:spring-ai-spring-boot-testcontainers'
+	testImplementation 'org.springframework.security:spring-security-test'
+	testImplementation 'org.testcontainers:junit-jupiter'
+	testImplementation 'org.testcontainers:postgresql'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+dependencyManagement {
+	imports {
+		mavenBom "org.springframework.ai:spring-ai-bom:${springAiVersion}"
+	}
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
