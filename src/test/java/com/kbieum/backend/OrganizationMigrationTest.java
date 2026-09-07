@@ -20,6 +20,19 @@ class OrganizationMigrationTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
+    void 지역소외_방문시나리오의_지점_3곳이_좌표와_함께_시드된다() {
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM organization o
+                JOIN place p ON p.place_id = o.place_id
+                WHERE o.org_id IN ('org_1', 'org_2', 'org_3')
+                  AND p.address <> ''
+                  AND p.lat IS NOT NULL
+                  AND p.lng IS NOT NULL
+                """, Integer.class)).isEqualTo(3);
+    }
+
+    @Test
     void 지점과_예약슬롯_테이블이_명세의_관계로_연결된다() {
         jdbcTemplate.update("""
                 INSERT INTO place (place_id, name, address, lat, lng)
