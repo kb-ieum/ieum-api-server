@@ -53,7 +53,7 @@ docker compose up -d            # PostgreSQL 18 (ieum/ieum, 5432)
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` / `POSTGRES_PASSWORD` | PostgreSQL | 기동 실패 |
 | `FCM_CREDENTIALS_PATH` | Firebase 서비스 계정 JSON | 일정 알림 불가 |
 
-모든 튜닝 수치(타임아웃·임계값·한도·점수)는 `application.yaml`의 `app.*` 한 곳에 있고 `docs/07-constants.md`와 1:1이다. 코드에 상수를 흩뿌리지 않는다.
+모든 튜닝 수치(타임아웃·임계값·한도·점수)는 `application.yaml`의 `app.*` 한 곳에 있고 `ieum-spec/shared/07-constants.md`와 1:1이다. 코드에 상수를 흩뿌리지 않는다.
 
 ## 패키지 구조와 레인
 
@@ -85,7 +85,7 @@ com.kbieum.backend
 ### 코딩 규칙
 
 - DTO·LLM 출력 스키마·값 객체는 `record`. Lombok은 엔티티·서비스의 `@Getter`·`@RequiredArgsConstructor`·`@Slf4j`에만. `@Data`·`@Setter` 금지.
-- 에러 응답은 `contract/error/ErrorCode`의 코드만 쓴다(`docs/03-api-contract.md` 에러표와 1:1). 사용자 문구가 필요한 실패는 에러가 아니라 **대화 응답**이다.
+- 에러 응답은 `contract/error/ErrorCode`의 코드만 쓴다(`ieum-spec/shared/03-api-contract.md` 에러표와 1:1). 사용자 문구가 필요한 실패는 에러가 아니라 **대화 응답**이다.
 - Flyway: 레인별 버전 대역 **A `V1xx` · B `V2xx` · C `V3xx`**, 올라간 파일은 수정하지 않는다. 시드는 마이그레이션에 포함하되 **날짜를 하드코딩하지 않는다**(`now()` 기준 상대값). 상세 `src/main/resources/db/migration/README.md`.
 - 비밀값·`.env`·Firebase 키 커밋 금지. actuator는 `health`·`info` 외 노출 금지.
 - 명세에 없는 것을 지어내지 않는다. `🔲`로 표시된 항목은 팀에 묻는다.
@@ -109,7 +109,7 @@ com.kbieum.backend
 |---|---|
 | `CLAUDE.md` / `AGENTS.md` | 코딩 에이전트 진입점·절대 규칙 |
 | `docs/00-start-here.md` | 읽는 순서, 레인별 첫 문서, "이 값 뭐였지" 빠른 참조 |
-| `docs/01~09-*.md` | 제품 컨텍스트 · 용어/ID · API 규약 · 엔드포인트 48개 · `next.data` 스키마 · 판정 규칙 · 상수 · 범위/목 · 정책 |
+| `ieum-spec/shared/01~09-*.md` | 제품 컨텍스트 · 용어/ID · API 규약 · 엔드포인트 48개 · `next.data` 스키마 · 판정 규칙 · 상수 · 범위/목 · 정책 |
 | `docs/backend/01~09-*.md` | 아키텍처 · contract · DB · 대화 파이프라인 · 인증 · 금융 · 판정/방문/일정 · 시드/설정 · 빌드 순서 |
 | 노션 | [이음 서비스 명세](https://app.notion.com/p/3d421aaa2bcb81eebbbfd6e4f98aa30a) — [9. API 명세](https://app.notion.com/p/3d421aaa2bcb819cb268e6487fb3320c) · [8. ERD](https://app.notion.com/p/3d421aaa2bcb81678c47d41dcb6b58ef) · [6. 아키텍처](https://app.notion.com/p/3d421aaa2bcb8116820cf4d3b1345dc2) · [7. 파이프라인](https://app.notion.com/p/3d421aaa2bcb81d3a113e1359f8ba657) · [3. 정책](https://app.notion.com/p/3d421aaa2bcb814eabbdc91b315ccb5d) · [10. 용어집](https://app.notion.com/p/3d421aaa2bcb81469c63db5cb594cae8) |
 

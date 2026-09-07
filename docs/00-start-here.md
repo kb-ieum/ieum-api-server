@@ -1,39 +1,57 @@
-# 00. 여기서 시작 — 읽는 순서와 빠른 참조
+# 00. 여기서 시작한다 (백엔드)
 
-이 폴더는 **구현 컨텍스트**다. 팀 합의본(요구사항·화면·대화·ERD·API 전체)은 노션
-[이음 서비스 명세](https://app.notion.com/p/3d421aaa2bcb81eebbbfd6e4f98aa30a)에 있고,
-여기에는 백엔드를 짜는 데 필요한 것을 **자족적으로** 옮겨 두었다. 둘이 어긋나면 노션이 우선이다.
+이 폴더는 **백엔드 전용** 구현 컨텍스트다(`backend/`).
+두 저장소가 공유하는 계약 — 용어·엔드포인트·`next` 스키마·상수·도메인 규칙·정책 — 은
+**이 저장소에 없다.** 정본 저장소
+[`ieum-spec`](https://github.com/kb-algorithm-study/ieum-spec)의 `shared/`에 있다.
 
-## 규칙 3가지
+```bash
+./scripts/spec.sh     # ../ieum-spec 를 클론하거나 최신으로 당겨온다
+```
+
+클론하지 않고 읽기만 할 거면 GitHub 웹에서 바로 보면 된다.
+
+> **왜 사본을 안 두나** — 예전에는 `01`~`09`를 두 저장소에 복사해 뒀는데, 서로 다른 값을
+> 들고 갈라졌다(생체 challenge 포맷·회원가입 본문·화면 개수). 사본이 없으면 갈라질 수 없다.
+>
+> ⚠️ 여기서 말하는 `shared/`는 이 저장소의 Java 패키지 `com.kbieum.backend.contract`와
+> 다른 것이다. 전자는 문서, 후자는 코드다.
+
+## 규칙 4가지
 1. **명세에 없는 것을 지어내지 않는다.** `🔲`는 아직 안 정해진 것 — 물어보거나 TODO.
-2. **모든 수치는 `07-constants.md` ↔ `application.yaml`의 `app.*`** 한 곳에서 온다.
-3. **`contract/`는 Day 0에 동결.** 변경은 세 명이 같이 있는 자리에서만.
+2. **모든 수치는 `ieum-spec/shared/07-constants.md` ↔ `application.yaml`의 `app.*`** 한 곳에서 온다.
+3. **계약값을 이 저장소 문서에 옮겨 적지 않는다.** 숫자·와이어 포맷·enum·경로는 링크만 한다 —
+   옮겨 적는 순간 드리프트가 돌아온다. 명세를 바꿔야 하면 `ieum-spec`에 PR을 연다.
+4. **Java `contract/` 패키지는 Day 0에 동결.** 변경은 세 명이 같이 있는 자리에서만.
 
 ## 읽는 순서
 
 ### 전원 (30분)
-`01-product-context.md` → `02-glossary-and-ids.md` → `03-api-contract.md` → `09-policies.md` → `backend/01-architecture.md` → `backend/02-contract.md`
+`ieum-spec/shared/01-product-context.md` → `02-glossary-and-ids.md` → `03-api-contract.md`
+→ `09-policies.md` → `backend/01-architecture.md` → `backend/02-contract.md`
 
 ### 레인별 첫 문서
 | 레인 | 담당 | 첫 문서 | 곁에 둘 것 |
 |---|---|---|---|
-| **A** 대화·인지 | `conversation/`, `nlu/` | `backend/04-conversation-pipeline.md` | `04-endpoints.md`(C절·D절), `05-next-data-schemas.md` |
-| **B** 판정·방문·일정 | `channel/`, `visit/`, `schedule/` | `backend/07-channel-visit-schedule.md` | `06-domain-rules.md`, `07-constants.md` |
-| **C** 인증·금융 | `auth/`, `finance/` | `backend/05-auth.md`, `backend/06-finance.md` | `04-endpoints.md`(A·B절), `03-api-contract.md` 인증·에러 |
+| **A** 대화·인지 | `conversation/`, `nlu/` | `backend/04-conversation-pipeline.md` | `ieum-spec/shared/04-endpoints.md`(C·D절), `05-next-data-schemas.md` |
+| **B** 판정·방문·일정 | `channel/`, `visit/`, `schedule/` | `backend/07-channel-visit-schedule.md` | `ieum-spec/shared/06-domain-rules.md`, `07-constants.md` |
+| **C** 인증·금융 | `auth/`, `finance/` | `backend/05-auth.md`, `backend/06-finance.md` | `ieum-spec/shared/04-endpoints.md`(A·B절), `03-api-contract.md` 인증·에러 |
 
-그다음 `backend/03-database.md`(자기 레인 테이블) → `backend/08-seed-config-ops.md`(시드·설정) → `backend/09-build-order.md`(Day 0 → 병렬 → 통합 지점 2개 → 완료 기준).
+그다음 `backend/03-database.md`(자기 레인 테이블) → `backend/08-seed-config-ops.md`(시드·설정)
+→ `backend/09-build-order.md`(Day 0 → 병렬 → 통합 지점 2개 → 완료 기준).
 
 ## "이 값 뭐였지" 빠른 참조
 
 | 알고 싶은 것 | 볼 곳 |
 |---|---|
-| 숫자 (타임아웃·임계값·한도·점수·가중치) | `07-constants.md` · `application.yaml` `app.*` |
-| 이 API 요청/응답 | `04-endpoints.md` |
-| `next`로 무엇을 내려보내나 (`action`/`state`, `voice_confirm`) | `05-next-data-schemas.md` |
-| 상태값·enum·action ID·에러 코드 | `02-glossary-and-ids.md` |
-| 채널 판정·개인화 점수·방문 최적화 규칙 | `06-domain-rules.md` |
-| 이거 진짜 만드나, 목인가 | `08-scope-and-mocks.md` |
-| 이 동작에 확인/인증이 필요한가 | `09-policies.md`, `backend/05-auth.md` |
+| 숫자 (타임아웃·임계값·한도·점수·가중치) | `ieum-spec/shared/07-constants.md` · `application.yaml` `app.*` |
+| 이 API 요청/응답 | `ieum-spec/shared/04-endpoints.md` |
+| `next`로 무엇을 내려보내나 (`action`/`state`, `voice_confirm`) | `ieum-spec/shared/05-next-data-schemas.md` |
+| 상태값·enum·action ID·에러 코드 | `ieum-spec/shared/02-glossary-and-ids.md` |
+| 채널 판정·개인화 점수·방문 최적화 규칙 | `ieum-spec/shared/06-domain-rules.md` |
+| 이거 진짜 만드나, 목인가 | `ieum-spec/shared/08-scope-and-mocks.md` |
+| 이 동작에 확인/인증이 필요한가 | `ieum-spec/shared/09-policies.md` · `backend/05-auth.md` |
+| 왜 그렇게 정했나 (설계 근거·ERD 상세) | `ieum-spec/notion/` — 원고 27k줄 |
 | 이 테이블 컬럼 | `backend/03-database.md` |
 | 시드에 무엇이 들어가나 | `backend/08-seed-config-ops.md` |
 | LLM 프롬프트·출력 스키마 | `backend/04-conversation-pipeline.md` |

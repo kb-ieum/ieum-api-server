@@ -47,7 +47,7 @@ public class ChannelRuleEvaluator {
     }
 
     private int difficulty(Step step) {
-        // docs/07 1절의 공식 우선. 선택 필드와 TASK_STEP action 자체의 가중치는 제외한다.
+        // ieum-spec/shared/07 1절의 공식 우선. 선택 필드와 TASK_STEP action 자체의 가중치는 제외한다.
         int fields = step.action().fields().stream().filter(Field::required)
                 .mapToInt(field -> 1 + fieldWeights.get(field.type())).sum();
         return fields + step.gates().stream().mapToInt(Action::difficultyWeight).sum();

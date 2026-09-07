@@ -179,7 +179,7 @@ TASK_STEP
   action_id                  FK  string   → ACTION_MASTER  ★ NOT NULL (모든 단계가 action을 갖는다)
   physical_delivery_method       '불필요' | '우편가능' | '본인직접수령필수'
   document_signature_requirement '불필요' | '비대면대체가능' | '실물서명필수'
-  expected_duration_min          int      docs/07-constants.md 2절
+  expected_duration_min          int      ieum-spec/shared/07-constants.md 2절
   channel_verdict                '비대면' | '대면'   ★ 규칙으로 자동 도출한 캐시값
 
 ACTION_MASTER                                 ★ 게이트와 업무 단계가 한 레지스트리에
@@ -335,7 +335,7 @@ FR-S-FIN-13    취소       → status=cancelled
                             + 그 예약의 RESERVATION_SLOT 전부 available_count +1
 ```
 
-N(업무별 필요 슬롯 칸 수)은 `docs/07-constants.md` 2절 표가 출처다. **동시성 처리도
+N(업무별 필요 슬롯 칸 수)은 `ieum-spec/shared/07-constants.md` 2절 표가 출처다. **동시성 처리도
 확정 지점 한 곳만 보면 된다**는 것은 그대로지만, 그 지점에서 N칸 중 일부만 차감되고
 나머지가 실패하는 **부분 성공을 허용하지 않는다** — `UPDATE ... WHERE available_count > 0`
 으로 N칸을 한 번에 갱신하고 영향받은 행 수가 N과 다르면 트랜잭션을 롤백한다. 신청 순간

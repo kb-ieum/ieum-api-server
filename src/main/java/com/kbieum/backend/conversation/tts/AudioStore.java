@@ -13,7 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * 합성된 오디오를 {@code app.tts.storage-path}에 저장·조회·정리한다 — docs/03-api-contract.md
+ * 합성된 오디오를 {@code app.tts.storage-path}에 저장·조회·정리한다 — ieum-spec/shared/03-api-contract.md
  * 8절 "해커톤: 앱 컨테이너 로컬 파일시스템(인스턴스 1개 고정 전제)".
  *
  * <p>수명은 파일의 마지막 수정 시각으로 판단한다 — 별도 메타데이터 저장소를 두지 않는다.

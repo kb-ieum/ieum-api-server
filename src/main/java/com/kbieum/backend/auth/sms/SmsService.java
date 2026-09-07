@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * {@code POST /auth/sms/send} · {@code POST /auth/sms/verify}의 실제 로직 —
- * docs/04-endpoints.md 1-1절, docs/backend/05-auth.md 6절.
+ * ieum-spec/shared/04-endpoints.md 1-1절, docs/backend/05-auth.md 6절.
  *
  * <p>같은 {@code auth} 모듈 안이므로 {@link UserRepository}를 직접 쓴다(R1은 모듈 간
  * 수평 의존 금지이지 auth 내부 패키지 간 참조를 막지 않는다) — {@code account_exists} 계산에

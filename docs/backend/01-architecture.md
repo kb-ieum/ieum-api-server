@@ -168,7 +168,7 @@ src/main/java/com/kbieum/backend/
 │   ├── port/                      TaskProgressPort, TurnResumePort,
 │   │                              AuthGatePort, SchedulePort, ReservationDraftPort
 │   ├── value/                     Money, ProgressId, ActionProgressId, StateId
-│   └── error/                     ErrorCode (docs/03-api-contract.md 6-3절 표와 1:1), ApiException
+│   └── error/                     ErrorCode (ieum-spec/shared/03-api-contract.md 6-3절 표와 1:1), ApiException
 │
 ├── conversation/                레인 A
 │   ├── api/                       대화 턴 POST, 폴링 GET, 세션 종료
@@ -232,7 +232,7 @@ GET/PATCH/POST /actions/{action_progress_id}[/fields|/complete|/help]
 POST /conversations/messages          → conversation/api  (A 소유) ─┘
 ```
 
-> ⚠️ **경로는 `docs/04-endpoints.md`가 정답이다.** 대화 전송 경로에 세션 ID가 없고
+> ⚠️ **경로는 `ieum-spec/shared/04-endpoints.md`가 정답이다.** 대화 전송 경로에 세션 ID가 없고
 > (`POST /conversations/messages`), action 완료 경로는 하나뿐이다.
 
 검증 로직과 그 엔드포인트가 같은 모듈에 있으면 스키마를 바꿀 때 **한 사람만 움직인다.**
@@ -325,7 +325,7 @@ B는 일정 자동 감지에 쓴다. 나중에 바꾸면 셋 다 영향받는다
 
 ★ **원칙: 클라이언트는 업무에 관한 어떤 판정도 하지 않는다.** 화면 전환조차 서버가 보낸
 신호에 따라 일어나며, 클라이언트의 1차 입력 검사는 편의일 뿐 서버가 항상 다시 검증한다.
-**유일한 예외는 음성 인식 계층**(`docs/08-scope-and-mocks.md` 7-1절).
+**유일한 예외는 음성 인식 계층**(`ieum-spec/shared/08-scope-and-mocks.md` 7-1절).
 
 ---
 

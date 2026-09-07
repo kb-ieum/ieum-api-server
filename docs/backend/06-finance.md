@@ -7,7 +7,7 @@
 - **진입 전에 민감정보 게이트(`AuthGatePort`)를 확인한다.** 5분 초과면
   리소스 경로는 `401 REAUTH_REQUIRED`, 대화 경로는 `S-SENSITIVE-REAUTH` 선제 신호.
 - 대화 경로의 결과는 `next{kind:"state", id:"INQUIRY_COMPLETED"}`로 내려보낸다
-  (`docs/05-next-data-schemas.md` 2-1).
+  (`ieum-spec/shared/05-next-data-schemas.md` 2-1).
 - **결과가 비면 막다른 화면을 만들지 않는다** — `empty_action.action`에 `LINK_ACCOUNT`로
   가는 다음 행동을 담는다.
 

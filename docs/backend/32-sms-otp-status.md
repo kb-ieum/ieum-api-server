@@ -5,7 +5,7 @@
 
 ## 구현 범위
 
-- `POST /auth/sms/send`, `POST /auth/sms/verify` (docs/04-endpoints.md 1-1절).
+- `POST /auth/sms/send`, `POST /auth/sms/verify` (ieum-spec/shared/04-endpoints.md 1-1절).
 - OTP 생성·3분 보관·검증은 서버가 하고 SOLAPI(`net.nurigo:sdk`)는 발송만 한다.
 - `app.sms.bypass-code`(local·demo 프로파일)로 실제 발송 없이 고정 코드를 통과시킨다.
 - 검증 성공 시 `ticket`(300초) 발급 — 소비(가입/로그인에서 재검증)는 다음 이슈 몫이다.

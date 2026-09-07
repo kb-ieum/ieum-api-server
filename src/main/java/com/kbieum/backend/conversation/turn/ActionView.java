@@ -5,7 +5,7 @@ import com.kbieum.backend.contract.envelope.FieldView;
 
 import java.util.List;
 
-/** {@code GET /actions/{action_progress_id}} 응답 — docs/04-endpoints.md 3-B절. */
+/** {@code GET /actions/{action_progress_id}} 응답 — ieum-spec/shared/04-endpoints.md 3-B절. */
 public record ActionView(
         @JsonProperty("action_progress_id") String actionProgressId,
         @JsonProperty("action_id") String actionId,

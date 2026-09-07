@@ -1,7 +1,7 @@
 package com.kbieum.backend.contract.envelope;
 
 /**
- * 대화 응답 (Conversation Envelope). {@code docs/03-api-contract.md} 4절과 1:1.
+ * 대화 응답 (Conversation Envelope). {@code ieum-spec/shared/03-api-contract.md} 4절과 1:1.
  *
  * <p>대화 턴, action 완료 결과, 예약 확정/취소, 자동이체 해지가 전부 이 형태로 나간다.
  * 같은 엔드포인트가 상황에 따라 형태를 바꾸지 않는다.

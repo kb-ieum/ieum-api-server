@@ -23,11 +23,11 @@
 
 | 항목 | 근거 문서 |
 |---|---|
-| `Envelope` / `NextDirective` / `DisplayItem` | `docs/03-api-contract.md` 4절 |
+| `Envelope` / `NextDirective` / `DisplayItem` | `ieum-spec/shared/03-api-contract.md` 4절 |
 | `ActionHandler` / `ActionOutcome` | `docs/backend/01-architecture.md` 3절 |
 | `TaskProgressPort` / `TurnResumePort` | `docs/backend/01-architecture.md` 5-1절 |
-| `ErrorCode` enum | `docs/03-api-contract.md` 6-3절 |
-| `Money` / `ActionId` / `StateId` / `ActionProgressId` | `docs/03-api-contract.md` 1·7절 |
+| `ErrorCode` enum | `ieum-spec/shared/03-api-contract.md` 6-3절 |
+| `Money` / `ActionId` / `StateId` / `ActionProgressId` | `ieum-spec/shared/03-api-contract.md` 1·7절 |
 
 ---
 
@@ -36,7 +36,7 @@
 ```java
 package com.kbieum.backend.contract.envelope;
 
-/** 대화 응답. docs/03-api-contract.md 4절과 1:1. */
+/** 대화 응답. ieum-spec/shared/03-api-contract.md 4절과 1:1. */
 public record Envelope(
         String message,             // 항상 non-null. 빈 문자열 금지
         String audioUrl,            // nullable — TTS 실패 시 null
@@ -49,7 +49,7 @@ public record Envelope(
 public record NextDirective(
         Kind kind,                  // ACTION | STATE
         String id,                  // ActionId / StateId 의 value()
-        Map<String, Object> data    // docs/05-next-data-schemas.md
+        Map<String, Object> data    // ieum-spec/shared/05-next-data-schemas.md
 ) {
     public enum Kind { ACTION, STATE }   // JSON은 소문자 "action"/"state"
 
@@ -62,7 +62,7 @@ public record ActionId(String value) { }
 
 /** 필드 하나. next{kind:"action"}의 data.fields 원소 — 순서가 계약이다. */
 public record FieldView(
-        String key,                 // ★ 영문. docs/06-domain-rules.md 2-1절 카탈로그
+        String key,                 // ★ 영문. ieum-spec/shared/06-domain-rules.md 2-1절 카탈로그
         String label,               // 한국어. 서버가 내려준다
         String type,                // money | ref | account_no | text | date | time
                                     // | datetime | enum | place | choice | secret
@@ -122,7 +122,7 @@ public interface ActionHandler {
 public record ActionId(String value) {
     public static final ActionId FIN_04 = new ActionId("FIN_04_TRANSFER");
     public static final ActionId SELF_AUTH = new ActionId("SELF_AUTH");
-    // ... docs/05-next-data-schemas.md 1-4절 카탈로그와 1:1
+    // ... ieum-spec/shared/05-next-data-schemas.md 1-4절 카탈로그와 1:1
 }
 
 public record ActionRequest(
@@ -283,7 +283,7 @@ public enum StateId {
 ```java
 package com.kbieum.backend.contract.error;
 
-/** ★ docs/03-api-contract.md 6-3절 표와 1:1. 임의로 추가하지 않는다. */
+/** ★ ieum-spec/shared/03-api-contract.md 6-3절 표와 1:1. 임의로 추가하지 않는다. */
 public enum ErrorCode {
     VALIDATION_ERROR(400),
     TOKEN_EXPIRED(401),

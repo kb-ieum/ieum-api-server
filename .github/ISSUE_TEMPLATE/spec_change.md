@@ -15,15 +15,15 @@ labels: spec-change
 ## 영향받는 레포 문서
 <!-- 해당하는 항목을 체크하고, 이 이슈를 연 사람(=노션을 수정한 사람)이 직접 고쳐서 PR을 낸다 -->
 - [ ] `docs/00-start-here.md`
-- [ ] `docs/01-product-context.md`
-- [ ] `docs/02-glossary-and-ids.md`
-- [ ] `docs/03-api-contract.md`
-- [ ] `docs/04-endpoints.md`
-- [ ] `docs/05-next-data-schemas.md`
-- [ ] `docs/06-domain-rules.md`
-- [ ] `docs/07-constants.md`
-- [ ] `docs/08-scope-and-mocks.md`
-- [ ] `docs/09-policies.md`
+- [ ] `ieum-spec/shared/01-product-context.md`
+- [ ] `ieum-spec/shared/02-glossary-and-ids.md`
+- [ ] `ieum-spec/shared/03-api-contract.md`
+- [ ] `ieum-spec/shared/04-endpoints.md`
+- [ ] `ieum-spec/shared/05-next-data-schemas.md`
+- [ ] `ieum-spec/shared/06-domain-rules.md`
+- [ ] `ieum-spec/shared/07-constants.md`
+- [ ] `ieum-spec/shared/08-scope-and-mocks.md`
+- [ ] `ieum-spec/shared/09-policies.md`
 - [ ] `docs/backend/01~09-*.md`
 - [ ] 코드 (엔티티 / DTO / `application.yaml` 등) — 영향이 있으면 별도 구현 이슈/PR로 분리해 이 이슈에 링크
 
