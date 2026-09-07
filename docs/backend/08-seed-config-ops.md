@@ -190,6 +190,7 @@ Flyway에서 `CURRENT_DATE` 기반 SQL로 넣거나 기동 시 `ApplicationRunne
 | `TYPECAST_API_KEY` | TTS | 음성 없이 텍스트만 (`audio_url: null`) |
 | `SOLAPI_API_KEY` / `SOLAPI_API_SECRET` | SMS 발송 | **회원가입·로그인 불가** |
 | `SOLAPI_SENDER_NUMBER` | 등록된 발신번호 | 위와 동일 |
+| `JWT_SECRET` | Access Token 서명(32바이트 이상) | 회원가입·로그인 세션 발급 불가 |
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | PostgreSQL | 앱 기동 실패 |
 | `FCM_CREDENTIALS_PATH` | Firebase Admin 서비스 계정 JSON | 일정 알림 발송 불가 |
 

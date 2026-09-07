@@ -55,11 +55,15 @@
 
 #### `POST /auth/signup` — 회원가입 · `FR-S-AUTH-01`
 ```jsonc
-// 요청 { "ticket": "tk_..." }
+// 요청
+{ "ticket": "tk_...", "name": "홍길동",
+  "home_address": "경상북도 울진군 울진읍" }
 // 201
 { "user_id": "us_...", "access_token": "...", "refresh_token": "...",
   "access_expires_in": 1800, "next_step": "PIN_SETUP" }
 ```
+`home_address`는 `ADDRESS.address_text`로 저장하고 `USER.home_address_id`로 연결한다.
+좌표(`lat`, `lng`)는 주소·일정·방문 기능에서 별도로 확정하며 가입 요청에는 포함하지 않는다.
 
 #### `POST /auth/login/sms` — 새 기기 로그인 · `FR-C-AUTH-05`
 ```jsonc

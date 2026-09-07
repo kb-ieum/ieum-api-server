@@ -43,6 +43,7 @@
 USER
   user_id                    PK  string
   phone_number                   string, UNIQUE
+  name                           string, nullable     기존 사용자 호환; 신규 가입 API에서는 필수
   signup_at                      datetime
   representative_account_id  FK  → ACCOUNT, nullable
   home_address_id            FK  → ADDRESS, nullable      ★ VISIT-02의 거주지 기준

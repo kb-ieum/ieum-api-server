@@ -20,6 +20,9 @@ public class User {
     @Column(name = "phone_number", nullable = false, columnDefinition = "text")
     private String phoneNumber;
 
+    @Column(name = "name", columnDefinition = "text")
+    private String name;
+
     @Column(name = "signup_at", nullable = false)
     private Instant signupAt;
 
@@ -32,10 +35,12 @@ public class User {
     protected User() {
     }
 
-    public User(String userId, String phoneNumber, Instant signupAt) {
+    public User(String userId, String phoneNumber, String name, Instant signupAt, String homeAddressId) {
         this.userId = userId;
         this.phoneNumber = phoneNumber;
+        this.name = name;
         this.signupAt = signupAt;
+        this.homeAddressId = homeAddressId;
     }
 
     public void changeRepresentativeAccount(String accountId) {
