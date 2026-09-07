@@ -85,7 +85,10 @@ public class TaskQueueOrchestrator {
         replace(session, chosen, promoted);
         session.setInProgressQueueItemId(promoted.queueItemId());
 
-        ActionProgressId actionProgressId = actionProgressStore.create(session.getUserId(), session.getSessionId(), entryAction);
+        // ★ 발화에서 이미 채워진 슬롯(voice)을 초기값으로 함께 넘긴다 — GET/PATCH .../fields(이슈 #30)가
+        //   이 값을 그대로 보여줄 수 있어야 한다.
+        ActionProgressId actionProgressId = actionProgressStore.create(
+                session.getUserId(), session.getSessionId(), entryAction, chosen.slots());
 
         log.debug("큐 항목 승격: session={} queueItemId={} taskInstanceId={} entryAction={}",
                 session.getSessionId(), promoted.queueItemId(), taskInstanceId, entryAction);

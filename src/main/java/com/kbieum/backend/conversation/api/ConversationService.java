@@ -7,6 +7,7 @@ import com.kbieum.backend.contract.envelope.Envelope;
 import com.kbieum.backend.contract.envelope.NextDirective;
 import com.kbieum.backend.contract.envelope.TurnContext;
 import com.kbieum.backend.contract.error.ApiException;
+import com.kbieum.backend.conversation.message.ConversationMessageService;
 import com.kbieum.backend.conversation.session.Session;
 import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.conversation.session.TaskQueueItem;
@@ -82,6 +83,7 @@ public class ConversationService {
     private final ActionDispatcher actionDispatcher;
     private final TtsService ttsService;
     private final TurnResultRegistry turnResultRegistry;
+    private final ConversationMessageService conversationMessageService;
     private final Clock clock;
 
     private final Map<String, String> sessionIdByDevice = new ConcurrentHashMap<>();
@@ -94,7 +96,8 @@ public class ConversationService {
     public ConversationService(SessionStore sessionStore, SttPostprocessor sttPostprocessor, TurnParser turnParser,
                                 ActionCatalogRepository catalogRepository, TaskQueueOrchestrator taskQueueOrchestrator,
                                 ActionDispatcher actionDispatcher, TtsService ttsService,
-                                TurnResultRegistry turnResultRegistry, Clock clock) {
+                                TurnResultRegistry turnResultRegistry, ConversationMessageService conversationMessageService,
+                                Clock clock) {
         this.sessionStore = sessionStore;
         this.sttPostprocessor = sttPostprocessor;
         this.turnParser = turnParser;
@@ -103,6 +106,7 @@ public class ConversationService {
         this.actionDispatcher = actionDispatcher;
         this.ttsService = ttsService;
         this.turnResultRegistry = turnResultRegistry;
+        this.conversationMessageService = conversationMessageService;
         this.clock = clock;
     }
 
@@ -113,11 +117,18 @@ public class ConversationService {
 
     public MessageAcceptedResponse accept(String deviceId, MessageRequest request) {
         Session session = resolveSession(deviceId);
+        session.nextTurnSeq(); // ★ POST /actions/{id}/help(이슈 #30)가 "직전 턴" 번호로 쓴다
         String requestId = newId("rq");
         pendingTurns.put(requestId, session);
         log.debug("발화 접수: device={} session={} requestId={}", deviceId, session.getSessionId(), requestId);
         executor.execute(() -> processTurn(session, requestId, request.text()));
         return new MessageAcceptedResponse(session.getSessionId(), requestId, pollAfterMs);
+    }
+
+    /** {@code POST /conversations/{session_id}/end} — 인메모리 세션 폐기 + 영속 이력에 종료 기록. */
+    public void endSession(String sessionId) {
+        sessionStore.end(sessionId);
+        conversationMessageService.endSession(sessionId, clock.instant());
     }
 
     public TurnPollResponse poll(String requestId) {

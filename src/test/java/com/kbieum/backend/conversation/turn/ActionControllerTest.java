@@ -4,16 +4,25 @@ import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.contract.value.ActionProgressId;
+import com.kbieum.backend.conversation.message.ConversationMessageService;
+import com.kbieum.backend.conversation.session.SessionStore;
+import com.kbieum.backend.conversation.tts.TtsService;
+import com.kbieum.backend.nlu.catalog.ActionCatalogRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 /**
  * 이슈 #6 완료 조건 3: "SELF_AUTH 등 ActionHandler 스텁으로 전체 왕복
@@ -30,6 +39,11 @@ class ActionControllerTest {
     private final ActionDispatcher actionDispatcher =
             new ActionDispatcher(List.of(new StubSelfAuthHandler()));
     private final TurnResumePortImpl turnResumePort = new TurnResumePortImpl(turnResultRegistry);
+    private final ActionCatalogRepository catalogRepository = mock(ActionCatalogRepository.class);
+    private final Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
+    private final SessionStore sessionStore = new SessionStore(Duration.ofMinutes(30), clock);
+    private final ConversationMessageService conversationMessageService = mock(ConversationMessageService.class);
+    private final TtsService ttsService = mock(TtsService.class);
 
     private final ActionController controller = newController();
 
@@ -77,7 +91,8 @@ class ActionControllerTest {
     }
 
     private ActionController newController() {
-        ActionController controller = new ActionController(actionProgressStore, actionDispatcher, turnResumePort);
+        ActionController controller = new ActionController(actionProgressStore, actionDispatcher, turnResumePort,
+                catalogRepository, sessionStore, conversationMessageService, ttsService, turnResultRegistry, clock);
         ReflectionTestUtils.setField(controller, "pollAfterMs", 500L);
         return controller;
     }
