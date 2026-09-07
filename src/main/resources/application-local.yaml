@@ -12,9 +12,10 @@ spring:
 
 app:
   sms:
-    # ★ 데모 편의 우회로 — 이 코드를 넣으면 SOLAPI를 거치지 않고 통과한다.
-    #   실제 발송을 시험하려면 이 값을 비우고 SOLAPI_* 환경변수를 채운다.
-    bypass-code: "000000"
+    # ★ 기본은 실제 SOLAPI 발송. SOLAPI_SENDER_NUMBER가 사전 등록된 번호가 아니면
+    #   발송이 실패해 502 UPSTREAM_ERROR로 응답한다(docs/backend/05-auth.md 6-3절).
+    #   우회가 필요하면(발신번호 미등록 상태에서 로컬 개발 등) 이 값을 "000000"으로 되돌린다.
+    bypass-code: ""
 
   seed:
     # 시나리오 5(방문 최적화)를 시나리오 1 없이 시험하고 싶을 때만 true
