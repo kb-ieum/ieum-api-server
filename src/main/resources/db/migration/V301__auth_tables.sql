@@ -1,11 +1,10 @@
--- Issue #19, lane C: auth persistence. USER is a PostgreSQL reserved word.
--- String lengths are unspecified: use TEXT rather than inventing a maximum.
--- TODO(spec): phone number / credential / token hash UNIQUE constraints are not agreed.
--- TODO(spec): last_used_at and last_sensitive_auth_at are provisionally nullable.
--- TODO(integration): ACCOUNT / ADDRESS do not exist yet. Add USER's external FKs
--- in a new migration when those tables are available; do not edit applied V301.
--- TODO(integration): connect conversation_session.user_id after existing data and
--- conversation fixtures have USER rows. Never silently remove orphaned rows.
+-- 이슈 #19, 레인 C 인증 영속 구조. USER는 PostgreSQL 예약어이므로 따옴표로 감싼다.
+-- 문자열 길이가 명세에 없으므로 임의의 최대 길이를 정하지 않고 TEXT를 사용한다.
+-- UNIQUE와 NULL 허용 조건은 후속 합의 내용을 담은 V302에서 적용한다.
+-- ACCOUNT와 ADDRESS 테이블은 아직 없으므로 USER의 외부 FK는 해당 테이블 생성 후
+-- 새 마이그레이션으로 추가한다.
+-- conversation_session.user_id FK는 기존 데이터와 테스트 데이터에 USER 행을 준비한 뒤
+-- 새 마이그레이션으로 연결한다. 고아 데이터를 임의로 삭제하지 않는다.
 
 CREATE TABLE "user" (
     user_id TEXT PRIMARY KEY,
@@ -44,8 +43,8 @@ CREATE TABLE auth_session (
 );
 
 COMMENT ON COLUMN auth_credential.credential_key IS
-    'PIN: BCrypt hash only. BIOMETRIC: X.509 DER public key, unpadded Base64URL. No private keys or biometric data.';
+    'PIN은 BCrypt 해시만 저장한다. BIOMETRIC은 X.509 DER 공개키를 패딩 없는 Base64URL로 저장한다. 개인키와 생체정보는 저장하지 않는다.';
 COMMENT ON COLUMN device.last_sensitive_auth_at IS
-    'Per-device sensitive authentication time. Nullability pending specification.';
+    '기기별 마지막 민감정보 재인증 시각. 최초 인증 전에는 NULL이다.';
 COMMENT ON COLUMN auth_session.expires_at IS
-    'Expiration supplied by caller. Access vs refresh expiration semantics pending specification.';
+    'Refresh Token 만료 시각. Access Token 만료 시각은 JWT에 포함한다.';

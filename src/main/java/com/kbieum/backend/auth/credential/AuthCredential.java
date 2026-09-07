@@ -10,7 +10,7 @@ import lombok.Getter;
 
 import java.time.Instant;
 
-/** Stores an already encoded BCrypt hash or public key; never raw PIN/private key. */
+/** 이미 변환된 BCrypt 해시 또는 공개키를 저장한다. PIN 원문과 개인키는 받지 않는다. */
 @Entity
 @Table(name = "auth_credential")
 @Getter
@@ -35,7 +35,7 @@ public class AuthCredential {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    /** Null until this credential is used for the first time. */
+    /** 이 인증수단을 처음 사용하기 전에는 null이다. */
     @Column(name = "last_used_at")
     private Instant lastUsedAt;
 
@@ -52,13 +52,13 @@ public class AuthCredential {
         this.createdAt = createdAt;
     }
 
-    /** The caller must encode the PIN with BCryptPasswordEncoder before calling. */
+    /** 호출자는 PIN을 BCryptPasswordEncoder로 변환한 뒤 전달해야 한다. */
     public static AuthCredential pin(String id, String userId, String deviceId,
                                      String bcryptHash, Instant createdAt) {
         return new AuthCredential(id, userId, deviceId, CredentialType.PIN, bcryptHash, createdAt);
     }
 
-    /** X.509 DER public key encoded as unpadded Base64URL (Android Keystore). */
+    /** Android Keystore 공개키를 X.509 DER의 패딩 없는 Base64URL 문자열로 받는다. */
     public static AuthCredential biometric(String id, String userId, String deviceId,
                                            String publicKeyBase64Url, Instant createdAt) {
         return new AuthCredential(id, userId, deviceId, CredentialType.BIOMETRIC,
@@ -69,10 +69,10 @@ public class AuthCredential {
         this.lastUsedAt = usedAt;
     }
 
-    /** Replaces a key invalidated by an Android Keystore reset or app reinstall. */
+    /** Android Keystore 초기화나 앱 재설치로 기존 키가 무효화됐을 때 공개키를 교체한다. */
     public void replaceBiometricPublicKey(String publicKeyBase64Url) {
         if (credentialType != CredentialType.BIOMETRIC) {
-            throw new IllegalStateException("Only a biometric credential has a public key");
+            throw new IllegalStateException("생체 인증수단만 공개키를 교체할 수 있습니다");
         }
         this.credentialKey = publicKeyBase64Url;
     }

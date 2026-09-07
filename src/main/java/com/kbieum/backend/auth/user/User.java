@@ -8,7 +8,7 @@ import lombok.Getter;
 
 import java.time.Instant;
 
-/** User persistence; external modules are referenced by ID only. */
+/** 사용자 영속 엔티티. 다른 모듈은 엔티티 연관관계 없이 식별자 값으로만 참조한다. */
 @Entity(name = "AuthUser")
 @Table(name = "\"user\"")
 @Getter

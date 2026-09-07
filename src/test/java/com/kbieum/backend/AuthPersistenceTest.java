@@ -101,7 +101,7 @@ class AuthPersistenceTest {
     @Test
     void storedPublicKeyCanVerifyP256Signature() throws Exception {
         registerDevice();
-        // JVM-generated fixture tests storage interoperability, not Android hardware behavior.
+        // JVM에서 만든 테스트 키로 저장 형식의 호환성을 확인한다. Android 하드웨어 동작 검증은 아니다.
         KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
         generator.initialize(new ECGenParameterSpec("secp256r1"));
         var pair = generator.generateKeyPair();
@@ -130,7 +130,7 @@ class AuthPersistenceTest {
     @Test
     void tokenHashesRoundTripAndRevocationPersists() throws Exception {
         registerDevice();
-        // Test data only: production token hash algorithm is not decided by this test.
+        // 테스트용 토큰 원문을 실제 저장 원칙과 같은 SHA-256 해시로 변환한다.
         String accessHash = hashFixture("access-fixture");
         String refreshHash = hashFixture("refresh-fixture");
         sessions.saveAndFlush(new AuthSession("auth-session", "auth-test-user", "auth-test-device",

@@ -31,7 +31,7 @@ public class AuthSession {
     @Column(name = "issued_at", nullable = false)
     private Instant issuedAt;
 
-    /** Refresh-token expiration; access-token expiration is carried in the JWT. */
+    /** Refresh Token 만료 시각. Access Token 만료 시각은 JWT에 포함한다. */
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
@@ -41,7 +41,7 @@ public class AuthSession {
     protected AuthSession() {
     }
 
-    /** Accepts hashes only; token issuance and hashing belong to the calling service. */
+    /** 토큰 해시만 받는다. 토큰 발급과 해시는 호출하는 서비스가 담당한다. */
     public AuthSession(String sessionId, String userId, String deviceId,
                        String accessTokenHash, String refreshTokenHash,
                        Instant issuedAt, Instant expiresAt) {

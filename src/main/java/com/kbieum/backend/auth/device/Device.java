@@ -22,7 +22,7 @@ public class Device {
     @Column(name = "registered_at", nullable = false)
     private Instant registeredAt;
 
-    /** Null until this device completes its first sensitive authentication. */
+    /** 이 기기에서 민감정보 재인증을 처음 완료하기 전에는 null이다. */
     @Column(name = "last_sensitive_auth_at")
     private Instant lastSensitiveAuthAt;
 
