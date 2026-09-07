@@ -52,7 +52,7 @@ DEVICE
   user_id                    FK
   registered_at                  datetime
   last_sensitive_auth_at         datetime  ★ 민감정보 게이트(5분)의 기준 시각
-                                           🔲 정책 문서는 "기기 저장"이라고만 서술 — 8절 참고
+                                           이슈 #19: 서버 DEVICE에 저장. 최초 인증 전 NULL 여부는 미확정
 
 AUTH_CREDENTIAL
   credential_id              PK  string
@@ -60,6 +60,7 @@ AUTH_CREDENTIAL
   device_id                  FK
   credential_type                'PIN' | 'BIOMETRIC'
   credential_key                 string    PIN 해시(BCrypt) 또는 생체 공개키
+                                           Android Keystore 변경안: X.509 DER, padding 없는 Base64URL
   created_at / last_used_at      datetime
 
 AUTH_SESSION
@@ -490,7 +491,7 @@ PIN 입력 결과 같은 인터페이스 제출은 **새 메시지 row로 만들
 | 항목 | 내용 |
 |---|---|
 | `TASK_STEP.channel_verdict` | 파생 필드를 컬럼에 캐시할지 매번 계산할지. 저장하면 마스터 변경 시 재계산/무효화 로직 필요 |
-| `DEVICE.last_sensitive_auth_at` | 정책 문서는 "기기 저장"이라고만 서술 — 서버 저장 필요 여부 미확인 |
+| `DEVICE.last_sensitive_auth_at` | 이슈 #19에서 서버 저장 명시. 최초 인증 전 NULL 허용은 미확정 |
 
 | `RESERVATION.organization_notes` | **값을 넣을 주체(기관 담당자)가 시스템상 존재하지 않는다.** 해커톤은 시드로 채우면 되지만 실 서비스는 최소한의 입력 경로가 필요 |
 | `companion_contact` + `guardian_id` | 보호자 기능이 스트레치라 이 조합이 과할 수 있음 |
