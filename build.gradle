@@ -66,7 +66,7 @@ dependencies {
 	annotationProcessor 'org.projectlombok:lombok'
 	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'  // app.* 설정 키 자동완성
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
-	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'     // application.yaml에서 spring.docker-compose.enabled=false로 꺼둔다
+	developmentOnly 'org.springframework.boot:spring-boot-docker-compose'     // application.yaml에서 spring.docker.compose.enabled=false로 꺼둔다
 	developmentOnly 'org.springframework.ai:spring-ai-spring-boot-docker-compose'
 
 	// ── 테스트 ─────────────────────────────────────────────────────────
