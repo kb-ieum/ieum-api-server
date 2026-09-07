@@ -23,6 +23,19 @@ configurations {
 	compileOnly {
 		extendsFrom annotationProcessor
 	}
+	developmentOnly
+	runtimeClasspath {
+		extendsFrom developmentOnly
+	}
+	testAndDevelopmentOnly {
+		extendsFrom developmentOnly
+	}
+	testCompileOnly {
+		extendsFrom testAndDevelopmentOnly
+	}
+	testRuntimeOnly {
+		extendsFrom testAndDevelopmentOnly
+	}
 }
 
 repositories {
@@ -74,8 +87,8 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
 	testImplementation 'org.springframework.ai:spring-ai-spring-boot-testcontainers'
 	testImplementation 'org.springframework.security:spring-security-test'
-	testImplementation 'org.testcontainers:junit-jupiter'
-	testImplementation 'org.testcontainers:postgresql'
+	testImplementation 'org.testcontainers:junit-jupiter:1.21.4'              // [수정] 모듈 아티팩트의 최신 배포 버전 (코어는 Boot가 2.0.5로 관리 — 하단 PR 설명 참고)
+	testImplementation 'org.testcontainers:postgresql:1.21.4'                 // [수정] 위와 동일 이유
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
