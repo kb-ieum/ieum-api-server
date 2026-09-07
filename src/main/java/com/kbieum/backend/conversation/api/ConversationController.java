@@ -41,4 +41,10 @@ public class ConversationController {
     public TurnPollResponse pollMessage(@PathVariable String requestId) {
         return conversationService.poll(requestId);
     }
+
+    @PostMapping("/{sessionId}/end")
+    public ResponseEntity<Void> end(@PathVariable String sessionId) {
+        conversationService.endSession(sessionId);
+        return ResponseEntity.noContent().build();
+    }
 }

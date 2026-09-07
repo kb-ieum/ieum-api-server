@@ -1,8 +1,10 @@
 package com.kbieum.backend.nlu.catalog;
 
+import com.kbieum.backend.contract.action.ActionId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -60,5 +62,32 @@ public class ActionCatalogRepository {
             return List.of();
         }
         return JSON.readValue(fieldSchemaJson, List.class);
+    }
+
+    /**
+     * action 하나의 {@code label}·{@code field_schema}(label·type 포함)를 읽는다.
+     * {@link #findEntryActionCatalog()}와 달리 진입 action(step_order=1)뿐 아니라 게이트를
+     * 포함한 모든 action에 쓴다 — {@code GET/PATCH /actions/{id}...}(이슈 #30)가 화면에
+     * 그릴 필드 목록을 만드는 데 쓴다.
+     */
+    public Optional<ActionMasterView> findActionMaster(ActionId actionId) {
+        ActionMasterRow row = jdbcTemplate.query(
+                "SELECT label, field_schema::text AS field_schema FROM action_master WHERE action_id = ?",
+                rs -> rs.next() ? new ActionMasterRow(rs.getString("label"), rs.getString("field_schema")) : null,
+                actionId.value());
+        if (row == null) {
+            return Optional.empty();
+        }
+        List<ActionFieldSpec> fields = parseFieldSchema(row.fieldSchemaJson()).stream()
+                .map(field -> new ActionFieldSpec(
+                        (String) field.get("key"),
+                        (String) field.getOrDefault("label", field.get("key")), // ★ label 미정이면 key로 대체
+                        (String) field.get("type"),
+                        Boolean.TRUE.equals(field.get("required"))))
+                .toList();
+        return Optional.of(new ActionMasterView(row.label(), fields));
+    }
+
+    private record ActionMasterRow(String label, String fieldSchemaJson) {
     }
 }

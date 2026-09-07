@@ -3,6 +3,7 @@ package com.kbieum.backend.conversation.api;
 import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.contract.envelope.Envelope;
 import com.kbieum.backend.contract.port.TaskProgressPort;
+import com.kbieum.backend.conversation.message.ConversationMessageService;
 import com.kbieum.backend.conversation.session.Session;
 import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.conversation.turn.ActionDispatcher;
@@ -59,6 +60,8 @@ class ConversationServiceTest {
     private TaskProgressPort taskProgressPort;
     @Mock
     private TtsService ttsService;
+    @Mock
+    private ConversationMessageService conversationMessageService;
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
     private final SessionStore sessionStore = new SessionStore(Duration.ofMinutes(30), clock);
@@ -75,7 +78,7 @@ class ConversationServiceTest {
         taskQueueOrchestrator = new TaskQueueOrchestrator(taskProgressPort,
                 new com.kbieum.backend.conversation.turn.ActionProgressStore());
         service = new ConversationService(sessionStore, sttPostprocessor, turnParser, catalogRepository,
-                taskQueueOrchestrator, actionDispatcher, ttsService, turnResultRegistry, clock);
+                taskQueueOrchestrator, actionDispatcher, ttsService, turnResultRegistry, conversationMessageService, clock);
         lenient().when(sttPostprocessor.postprocess(anyString()))
                 .thenAnswer(inv -> new PostprocessResult(inv.getArgument(0), inv.getArgument(0), List.of()));
         lenient().when(ttsService.synthesizeToUrl(anyString())).thenReturn(Optional.empty());

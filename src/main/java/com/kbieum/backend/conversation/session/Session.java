@@ -32,6 +32,12 @@ public class Session {
 
     private Instant lastAccessedAt;
 
+    /**
+     * ★ 문서 스키마에는 없는 내부 부기용 필드다. {@code POST /actions/{id}/help}(이슈 #30)가
+     * "직전 턴"의 {@code turn_seq}를 알아야 해서 턴이 접수될 때마다 늘려둔다.
+     */
+    private int turnSeq;
+
     Session(String sessionId, String userId, Instant startedAt, int idleTimeoutMinutes) {
         this.sessionId = sessionId;
         this.userId = userId;
@@ -44,6 +50,11 @@ public class Session {
 
     void touch(Instant now) {
         this.lastAccessedAt = now;
+    }
+
+    /** 새 턴이 접수될 때 호출한다. 늘어난 값을 그대로 돌려준다. */
+    public int nextTurnSeq() {
+        return ++turnSeq;
     }
 
     public void end() {
