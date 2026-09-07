@@ -45,7 +45,7 @@ public class TaskQueueOrchestrator {
                                   Map<String, Object> slots, double confidence, int mentionOrder, Instant now) {
         String queueItemId = "tq_" + newLocalId();
         TaskQueueItem item = new TaskQueueItem(queueItemId, taskTypeId, QueueItemStatus.PENDING,
-                slots, confidence, now, mentionOrder, null);
+                slots, confidence, now, mentionOrder, null, null);
         session.getTaskQueue().add(item);
         entryActionByQueueItem.put(queueItemId, entryAction);
         log.debug("큐 항목 추가: session={} taskTypeId={} entryAction={}", session.getSessionId(), taskTypeId, entryAction);
@@ -79,16 +79,16 @@ public class TaskQueueOrchestrator {
 
         String taskInstanceId = taskProgressPort.createInstance(session.getUserId(), session.getSessionId(), entryAction);
 
-        TaskQueueItem promoted = new TaskQueueItem(chosen.queueItemId(), chosen.taskTypeId(),
-                QueueItemStatus.IN_PROGRESS, chosen.slots(), chosen.confidence(), chosen.createdAt(),
-                chosen.mentionOrder(), taskInstanceId);
-        replace(session, chosen, promoted);
-        session.setInProgressQueueItemId(promoted.queueItemId());
-
         // ★ 발화에서 이미 채워진 슬롯(voice)을 초기값으로 함께 넘긴다 — GET/PATCH .../fields(이슈 #30)가
         //   이 값을 그대로 보여줄 수 있어야 한다.
         ActionProgressId actionProgressId = actionProgressStore.create(
                 session.getUserId(), session.getSessionId(), entryAction, chosen.slots());
+
+        TaskQueueItem promoted = new TaskQueueItem(chosen.queueItemId(), chosen.taskTypeId(),
+                QueueItemStatus.IN_PROGRESS, chosen.slots(), chosen.confidence(), chosen.createdAt(),
+                chosen.mentionOrder(), taskInstanceId, actionProgressId.value());
+        replace(session, chosen, promoted);
+        session.setInProgressQueueItemId(promoted.queueItemId());
 
         log.debug("큐 항목 승격: session={} queueItemId={} taskInstanceId={} entryAction={}",
                 session.getSessionId(), promoted.queueItemId(), taskInstanceId, entryAction);
