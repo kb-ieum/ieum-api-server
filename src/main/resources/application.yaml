@@ -36,8 +36,9 @@ spring:
 
   # compose는 우리가 직접 올린다(docker compose up -d). Boot가 생명주기를 잡으면
   # 재기동마다 컨테이너가 내려가 데모 중 사고가 난다.
-  docker-compose:
-    enabled: false
+  docker:
+    compose:
+      enabled: false
 
   # ── Spring AI (OpenAI) ──────────────────────────────────────────
   ai:
