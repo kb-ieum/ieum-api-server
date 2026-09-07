@@ -1,4 +1,4 @@
-package com.kbieum.backend.auth;
+package com.kbieum.backend.auth.user;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

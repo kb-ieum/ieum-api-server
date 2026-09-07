@@ -1,7 +1,7 @@
 # 이슈 19 인증 영속 구조 구현 메모
 
-이 문서는 팀 ERD를 대체하지 않는다. 2026-09-07 작업에서 사용자가 미확정 조건은
-TODO로 남기고 구현하도록 확인했다. 아래 항목이 해결되기 전 이슈 전체 완료로 간주하지 않는다.
+이 문서는 팀 ERD를 대체하지 않는다. 2026-09-07 작업에서 인증 영속 구조의 세부 조건을
+확정한 결과와 아직 다른 테이블 작업을 기다리는 통합 항목을 기록한다.
 
 ## 구현 범위
 
@@ -21,19 +21,18 @@ TODO로 남기고 구현하도록 확인했다. 아래 항목이 해결되기 �
 
 ## 미확정 / 통합 작업
 
-- 🔲 전화번호·기기별 인증수단·토큰 해시 UNIQUE: 합의 전 추가하지 않았다.
-  조회 반환형도 유일성을 가정하지 않는 List다. 서비스가 임의로 첫 결과를 인증에 쓰면 안 된다.
-- 🔲 `last_used_at`, `last_sensitive_auth_at`: 최초 인증 전 상태를 위해 임시 NULL 허용.
-- 🔲 `expires_at`: Access/Refresh 중 무엇의 만료인지 합의 필요. 컬럼을 임의로 추가하지 않았다.
-- 🔲 토큰 해시 알고리즘: 이번 영속 구조에서 결정하지 않는다. 테스트의 SHA-256은 fixture다.
+- 전화번호, Access Token 해시, Refresh Token 해시는 각각 UNIQUE로 확정했다.
+- 기기당 credential type별 한 행만 허용한다: `UNIQUE(device_id, credential_type)`.
+- credential/session의 사용자와 기기 소유자가 일치하도록 복합 FK로 검증한다.
+- `last_used_at`, `last_sensitive_auth_at`은 최초 인증 전 상태를 위해 NULL을 허용한다.
+- `expires_at`은 Refresh Token 만료 시각이다. Access Token 만료는 JWT claim으로 검증한다.
+- 토큰 원문은 저장하지 않고 SHA-256 해시를 저장한다.
 - 🔲 `representative_account_id` / `home_address_id`: 대상 테이블이 아직 없어 실제 FK 미적용.
   ACCOUNT/ADDRESS 생성 후 새 레인 C 마이그레이션에서 추가해야 한다.
 - 🔲 기존 `conversation_session.user_id` FK: 기존 데이터·테스트 fixture를 먼저 맞추고 추가한다.
-- 🔲 사용자·기기 소유자 일치 검증: 개별 FK는 각 행의 존재만 보장한다.
-  후속 인증 서비스는 사용자와 기기의 소유 관계를 검사해야 한다.
-- 🔲 키 교체·재등록과 삭제 정책은 별도 합의 필요. CASCADE를 임의로 추가하지 않았다.
-- 생체인증 전체 명세 변경은 별도 작업에서 관리한다. 기존 `05-auth.md`의
-  서명 검증 생략 설명을 이번 공개키 저장 구현의 최종 인증 정책으로 해석하지 않는다.
+- Android Keystore 키 무효화·재설치 시 기존 BIOMETRIC credential의 공개키를 교체한다.
+- 삭제는 자동 CASCADE를 사용하지 않는다. 사용자·기기 삭제 흐름에서 명시적으로 처리한다.
+- 생체 challenge와 서명 검증 서비스 구현은 별도 인증 기능 작업에서 진행한다.
 
 ## 검증
 
@@ -41,6 +40,6 @@ TODO로 남기고 구현하도록 확인했다. 아래 항목이 해결되기 �
 Hibernate `validate` 통과만으로 모든 제약조건이 검증되는 것은 아니다.
 적용된 V301은 수정하지 않고 후속 변경을 새 버전으로 작성한다.
 
-2026-09-07 검증 결과: `gradlew.bat test build` 성공. 전체 63개 테스트 중
-인증 영속 테스트 13개가 통과했다. Testcontainers PostgreSQL에서 V301 적용 및
+2026-09-07 검증 결과: `gradlew.bat test build` 성공. 전체 68개 테스트 중
+인증 영속 테스트 18개가 통과했다. Testcontainers PostgreSQL에서 V301·V302 적용 및
 Hibernate `ddl-auto=validate` 기동을 확인했다.

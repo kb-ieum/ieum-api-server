@@ -35,7 +35,7 @@ public class AuthCredential {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    // TODO(spec): confirm nullability before the credential's first use.
+    /** Null until this credential is used for the first time. */
     @Column(name = "last_used_at")
     private Instant lastUsedAt;
 
@@ -67,5 +67,13 @@ public class AuthCredential {
 
     public void recordUsage(Instant usedAt) {
         this.lastUsedAt = usedAt;
+    }
+
+    /** Replaces a key invalidated by an Android Keystore reset or app reinstall. */
+    public void replaceBiometricPublicKey(String publicKeyBase64Url) {
+        if (credentialType != CredentialType.BIOMETRIC) {
+            throw new IllegalStateException("Only a biometric credential has a public key");
+        }
+        this.credentialKey = publicKeyBase64Url;
     }
 }

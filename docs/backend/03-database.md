@@ -42,7 +42,7 @@
 ```
 USER
   user_id                    PK  string
-  phone_number                   string
+  phone_number                   string, UNIQUE
   signup_at                      datetime
   representative_account_id  FK  → ACCOUNT, nullable
   home_address_id            FK  → ADDRESS, nullable      ★ VISIT-02의 거주지 기준
@@ -51,8 +51,8 @@ DEVICE
   device_id                  PK  string
   user_id                    FK
   registered_at                  datetime
-  last_sensitive_auth_at         datetime  ★ 민감정보 게이트(5분)의 기준 시각
-                                           이슈 #19: 서버 DEVICE에 저장. 최초 인증 전 NULL 여부는 미확정
+  last_sensitive_auth_at         datetime, nullable  ★ 민감정보 게이트(5분)의 기준 시각
+                                                     최초 인증 전 null
 
 AUTH_CREDENTIAL
   credential_id              PK  string
@@ -61,14 +61,17 @@ AUTH_CREDENTIAL
   credential_type                'PIN' | 'BIOMETRIC'
   credential_key                 string    PIN 해시(BCrypt) 또는 생체 공개키
                                            Android Keystore 변경안: X.509 DER, padding 없는 Base64URL
-  created_at / last_used_at      datetime
+  created_at                     datetime
+  last_used_at                   datetime, nullable   최초 사용 전 null
+  UNIQUE (device_id, credential_type)                기기당 PIN·BIOMETRIC 각 하나
 
 AUTH_SESSION
   session_id                 PK  string
   user_id / device_id        FK
-  access_token_hash              string
-  refresh_token_hash             string
-  issued_at / expires_at         datetime
+  access_token_hash              string, UNIQUE
+  refresh_token_hash             string, UNIQUE
+  issued_at                      datetime
+  expires_at                     datetime  Refresh Token 만료 시각
   revoked_at                     datetime, nullable   ★ rotation 시 이전 것 무효화
 
 ACCOUNT_CONSENT                              ★ 오픈뱅킹 단일 체계 (마이데이터 아님)
@@ -491,7 +494,6 @@ PIN 입력 결과 같은 인터페이스 제출은 **새 메시지 row로 만들
 | 항목 | 내용 |
 |---|---|
 | `TASK_STEP.channel_verdict` | 파생 필드를 컬럼에 캐시할지 매번 계산할지. 저장하면 마스터 변경 시 재계산/무효화 로직 필요 |
-| `DEVICE.last_sensitive_auth_at` | 이슈 #19에서 서버 저장 명시. 최초 인증 전 NULL 허용은 미확정 |
 
 | `RESERVATION.organization_notes` | **값을 넣을 주체(기관 담당자)가 시스템상 존재하지 않는다.** 해커톤은 시드로 채우면 되지만 실 서비스는 최소한의 입력 경로가 필요 |
 | `companion_contact` + `guardian_id` | 보호자 기능이 스트레치라 이 조합이 과할 수 있음 |

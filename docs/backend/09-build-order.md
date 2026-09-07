@@ -50,7 +50,7 @@
 ```
 1. Security 설정 + JWT 필터 + 에러 형식 통일
 2. SMS/OTP + ticket → 가입·로그인·토큰 갱신
-3. credential (PIN 해시 / 생체 축소)
+3. credential (PIN 해시 / Android Keystore 생체 서명 검증)
 4. 민감정보 게이트 (AuthGatePort)
 5. 계좌 연동 2단계 동의 + 조회 API 4종
 6. TransferPort + MockTransferAdapter (★실패 주입 포함)

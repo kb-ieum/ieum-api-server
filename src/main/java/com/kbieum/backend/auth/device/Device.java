@@ -1,4 +1,4 @@
-package com.kbieum.backend.auth;
+package com.kbieum.backend.auth.device;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,7 +22,7 @@ public class Device {
     @Column(name = "registered_at", nullable = false)
     private Instant registeredAt;
 
-    // TODO(spec): confirm nullability for a device that has never authenticated.
+    /** Null until this device completes its first sensitive authentication. */
     @Column(name = "last_sensitive_auth_at")
     private Instant lastSensitiveAuthAt;
 

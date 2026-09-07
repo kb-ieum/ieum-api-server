@@ -31,7 +31,7 @@ public class AuthSession {
     @Column(name = "issued_at", nullable = false)
     private Instant issuedAt;
 
-    // TODO(spec): settle access/refresh expiry semantics; do not invent extra columns.
+    /** Refresh-token expiration; access-token expiration is carried in the JWT. */
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 

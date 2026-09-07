@@ -199,6 +199,8 @@ src/main/java/com/kbieum/backend/
 │
 ├── auth/                        레인 C
 │   ├── api/                       로그인·가입·토큰갱신·step-up. SELF_AUTH/PHONE_VERIFY ActionHandler
+│   ├── user/                      USER, 가입 사용자
+│   ├── device/                    DEVICE, 기기 등록·민감정보 재인증 시각
 │   ├── credential/                PIN 해시·생체 공개키 (AUTH_CREDENTIAL)
 │   ├── session/                   AUTH_SESSION, 토큰 발급·rotation
 │   ├── gate/                      민감정보 게이트, AuthGatePort 구현

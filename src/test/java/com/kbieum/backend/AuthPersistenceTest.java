@@ -1,9 +1,9 @@
 package com.kbieum.backend;
 
-import com.kbieum.backend.auth.Device;
-import com.kbieum.backend.auth.DeviceRepository;
-import com.kbieum.backend.auth.User;
-import com.kbieum.backend.auth.UserRepository;
+import com.kbieum.backend.auth.device.Device;
+import com.kbieum.backend.auth.device.DeviceRepository;
+import com.kbieum.backend.auth.user.User;
+import com.kbieum.backend.auth.user.UserRepository;
 import com.kbieum.backend.auth.credential.AuthCredential;
 import com.kbieum.backend.auth.credential.AuthCredentialRepository;
 import com.kbieum.backend.auth.credential.CredentialType;
@@ -68,8 +68,8 @@ class AuthPersistenceTest {
         devices.findById("auth-test-device").orElseThrow().recordSensitiveAuthentication(NOW);
         reload();
 
-        assertThat(users.findAllByPhoneNumber("test-phone"))
-                .extracting(User::getUserId).containsExactly("auth-test-user");
+        assertThat(users.findByPhoneNumber("test-phone"))
+                .get().extracting(User::getUserId).isEqualTo("auth-test-user");
         User user = users.findById("auth-test-user").orElseThrow();
         assertThat(user.getSignupAt()).isEqualTo(NOW);
         assertThat(user.getRepresentativeAccountId()).isNull();
@@ -88,8 +88,8 @@ class AuthPersistenceTest {
         credentials.saveAndFlush(AuthCredential.pin("pin", "auth-test-user", "auth-test-device", hash, NOW));
         reload();
 
-        AuthCredential stored = credentials.findAllByUserIdAndDeviceIdAndCredentialType(
-                "auth-test-user", "auth-test-device", CredentialType.PIN).getFirst();
+        AuthCredential stored = credentials.findByUserIdAndDeviceIdAndCredentialType(
+                "auth-test-user", "auth-test-device", CredentialType.PIN).orElseThrow();
         assertThat(stored.getCredentialKey()).isEqualTo(hash).isNotEqualTo("1234");
         assertThat(encoder.matches("1234", stored.getCredentialKey())).isTrue();
         assertThat(encoder.matches("4321", stored.getCredentialKey())).isFalse();
@@ -110,8 +110,8 @@ class AuthPersistenceTest {
                 "bio", "auth-test-user", "auth-test-device", encoded, NOW));
         reload();
 
-        AuthCredential stored = credentials.findAllByUserIdAndDeviceIdAndCredentialType(
-                "auth-test-user", "auth-test-device", CredentialType.BIOMETRIC).getFirst();
+        AuthCredential stored = credentials.findByUserIdAndDeviceIdAndCredentialType(
+                "auth-test-user", "auth-test-device", CredentialType.BIOMETRIC).orElseThrow();
         assertThat(stored.getCredentialKey()).isEqualTo(encoded);
         var publicKey = KeyFactory.getInstance("EC").generatePublic(
                 new X509EncodedKeySpec(Base64.getUrlDecoder().decode(stored.getCredentialKey())));
@@ -137,13 +137,13 @@ class AuthPersistenceTest {
                 accessHash, refreshHash, NOW, NOW.plusSeconds(60)));
         reload();
 
-        AuthSession stored = sessions.findAllByRefreshTokenHash(refreshHash).getFirst();
+        AuthSession stored = sessions.findByRefreshTokenHash(refreshHash).orElseThrow();
         assertThat(stored.getAccessTokenHash()).isEqualTo(accessHash);
         assertThat(stored.getRevokedAt()).isNull();
         assertThat(stored.getExpiresAt()).isEqualTo(NOW.plusSeconds(60));
         stored.revoke(NOW.plusSeconds(1));
         reload();
-        assertThat(sessions.findAllByAccessTokenHash(accessHash).getFirst().getRevokedAt())
+        assertThat(sessions.findByAccessTokenHash(accessHash).orElseThrow().getRevokedAt())
                 .isEqualTo(NOW.plusSeconds(1));
     }
 
@@ -201,6 +201,55 @@ class AuthPersistenceTest {
                 VALUES ('invalid', 'auth-test-user', 'auth-test-device', 'PASSWORD', 'fixture', now())
                 """))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void phoneNumberIsUnique() {
+        users.saveAndFlush(new User("first", "same-phone", NOW));
+        assertThatThrownBy(() -> users.saveAndFlush(new User("second", "same-phone", NOW)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void oneCredentialTypeIsAllowedPerDevice() {
+        registerDevice();
+        credentials.saveAndFlush(AuthCredential.pin(
+                "first-pin", "auth-test-user", "auth-test-device", "first-hash", NOW));
+        assertThatThrownBy(() -> credentials.saveAndFlush(AuthCredential.pin(
+                "second-pin", "auth-test-user", "auth-test-device", "second-hash", NOW)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void credentialUserMustOwnDevice() {
+        registerDevice();
+        users.saveAndFlush(new User("other-user", "other-phone", NOW));
+        assertThatThrownBy(() -> credentials.saveAndFlush(AuthCredential.pin(
+                "wrong-owner", "other-user", "auth-test-device", "hash", NOW)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void tokenHashesAreUnique() {
+        registerDevice();
+        sessions.saveAndFlush(new AuthSession("first", "auth-test-user", "auth-test-device",
+                "same-access", "first-refresh", NOW, NOW.plusSeconds(60)));
+        assertThatThrownBy(() -> sessions.saveAndFlush(new AuthSession(
+                "second", "auth-test-user", "auth-test-device",
+                "same-access", "second-refresh", NOW, NOW.plusSeconds(60))))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void biometricPublicKeyCanBeReplacedButPinCannot() {
+        AuthCredential biometric = AuthCredential.biometric(
+                "bio", "user", "device", "old-key", NOW);
+        biometric.replaceBiometricPublicKey("new-key");
+        assertThat(biometric.getCredentialKey()).isEqualTo("new-key");
+
+        AuthCredential pin = AuthCredential.pin("pin", "user", "device", "hash", NOW);
+        assertThatThrownBy(() -> pin.replaceBiometricPublicKey("key"))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

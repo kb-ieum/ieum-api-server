@@ -2,9 +2,9 @@ package com.kbieum.backend.auth.session;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.List;
+import java.util.Optional;
 
 public interface AuthSessionRepository extends JpaRepository<AuthSession, String> {
-    List<AuthSession> findAllByRefreshTokenHash(String refreshTokenHash);
-    List<AuthSession> findAllByAccessTokenHash(String accessTokenHash);
+    Optional<AuthSession> findByRefreshTokenHash(String refreshTokenHash);
+    Optional<AuthSession> findByAccessTokenHash(String accessTokenHash);
 }

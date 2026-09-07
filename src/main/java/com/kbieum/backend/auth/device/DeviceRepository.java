@@ -1,4 +1,4 @@
-package com.kbieum.backend.auth;
+package com.kbieum.backend.auth.device;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
