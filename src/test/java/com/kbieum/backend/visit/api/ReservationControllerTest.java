@@ -72,7 +72,7 @@ class ReservationControllerTest {
         var reserved = new ReservationQueryRepository.ReservationListItem(
                 "rs_1", "reserved", "FR-S-FIN-07", "통장 재발급",
                 "org_1", "KB국민은행 울진지점", "울진 주소",
-                OffsetDateTime.parse("2026-09-15T15:30:00+09:00"), false, null);
+                OffsetDateTime.parse("2099-09-15T00:00:00Z"), false, null);
         var pending = new ReservationQueryRepository.PendingVisit(
                 "ti_2", "pg_2", "FR-S-FIN-09", "대출 상담 예약");
         when(reservationQueryRepository.findReservations("user_1")).thenReturn(java.util.List.of(reserved));
@@ -82,6 +82,10 @@ class ReservationControllerTest {
 
         assertThat(response.reservations()).singleElement()
                 .extracting(ReservationListResponse.Reservation::reservationId).isEqualTo("rs_1");
+        assertThat(response.reservations().getFirst().visitDatetime())
+                .isEqualTo(OffsetDateTime.parse("2099-09-15T09:00:00+09:00"));
+        assertThat(response.reservations().getFirst().visitDatetimeDisplay())
+                .isEqualTo("9월 15일 (화) 오전 9시");
         assertThat(response.pendingVisits()).singleElement()
                 .extracting(ReservationListResponse.PendingVisit::description)
                 .isEqualTo("예약을 아직 안 잡으셨어요");

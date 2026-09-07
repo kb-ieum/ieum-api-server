@@ -9,6 +9,7 @@ import com.kbieum.backend.contract.value.ProgressId;
 import com.kbieum.backend.visit.api.ReservationAcceptedResponse;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -140,9 +141,12 @@ public class ReservationService {
     }
 
     private static String confirmationMessage(String orgName, OffsetDateTime visitDatetime) {
+        OffsetDateTime seoulDatetime = visitDatetime
+                .atZoneSameInstant(ZoneId.of("Asia/Seoul"))
+                .toOffsetDateTime();
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("M월 d일 a h시", Locale.KOREAN);
-        String minute = visitDatetime.getMinute() == 0 ? "" : " " + visitDatetime.getMinute() + "분";
-        return "네, " + orgName + " " + visitDatetime.format(formatter) + minute
+        String minute = seoulDatetime.getMinute() == 0 ? "" : " " + seoulDatetime.getMinute() + "분";
+        return "네, " + orgName + " " + seoulDatetime.format(formatter) + minute
                 + "으로 예약했어요. 신분증만 챙겨 가세요.";
     }
 }

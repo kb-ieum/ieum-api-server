@@ -2,6 +2,7 @@ package com.kbieum.backend.visit.reservation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -74,7 +75,7 @@ class ReservationServiceTest {
         when(repository.findContext("user_1", "pg_1")).thenReturn(context());
         when(repository.findExisting("user_1", "pg_1")).thenReturn(
                 new ReservationCommandRepository.ExistingReservation(
-                        "rs_1", OffsetDateTime.parse("2026-09-15T09:00:00+09:00"), "울진지점"));
+                        "rs_1", OffsetDateTime.parse("2026-09-15T00:00:00Z"), "울진지점"));
         when(turnResumePort.resume(any(), any(), any())).thenReturn("rq_repeat");
 
         ReservationAcceptedResponse response = service.confirm("user_1", "pg_1", "org_1", "sl_1");
@@ -82,6 +83,8 @@ class ReservationServiceTest {
         assertThat(response.requestId()).isEqualTo("rq_repeat");
         verify(repository, never()).decrementAvailability(any());
         verify(taskProgressPort, never()).completeStep(any());
+        verify(turnResumePort).resume(any(), any(), argThat(outcome ->
+                outcome.message().contains("9월 15일 오전 9시")));
     }
 
     @Test

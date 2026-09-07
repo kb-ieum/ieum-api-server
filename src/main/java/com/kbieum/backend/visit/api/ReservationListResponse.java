@@ -3,6 +3,7 @@ package com.kbieum.backend.visit.api;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.kbieum.backend.visit.reservation.ReservationQueryRepository;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 public record ReservationListResponse(
@@ -31,10 +32,13 @@ public record ReservationListResponse(
             @JsonProperty("optimization_reason") String optimizationReason
     ) {
         private static Reservation from(ReservationQueryRepository.ReservationListItem item) {
+            OffsetDateTime visitDatetime = item.visitDatetime()
+                    .atZoneSameInstant(ZoneId.of("Asia/Seoul"))
+                    .toOffsetDateTime();
             return new Reservation(
                     item.reservationId(), item.status(), item.businessType(), item.businessName(),
-                    new Org(item.orgId(), item.orgName(), item.address()), item.visitDatetime(),
-                    ReservationDraftResponse.dateTimeDisplay(item.visitDatetime()),
+                    new Org(item.orgId(), item.orgName(), item.address()), visitDatetime,
+                    ReservationDraftResponse.dateTimeDisplay(visitDatetime),
                     ReservationDraftResponse.preparations(item.businessType()),
                     item.optimized(), item.optimizationReason());
         }
