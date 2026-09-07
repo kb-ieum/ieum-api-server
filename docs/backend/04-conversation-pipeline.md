@@ -171,13 +171,21 @@ LLM에 맡기면 대개 맞지만 항상 맞지는 않고, **틀렸을 때 원�
 **업무유형 카탈로그 — ★ `ACTION_MASTER`에서 생성한다 (사람이 손으로 쓰지 않는다)**
 
 ```sql
-SELECT a.action_id, t.domain, a.label, a.field_schema
+SELECT t.task_type_id, a.action_id, t.domain, a.label, a.field_schema
 FROM   ACTION_MASTER a
 JOIN   TASK_STEP     s ON s.action_id = a.action_id
 JOIN   TASK_TYPE     t ON t.task_type_id = s.task_type_id
-WHERE  a.family = 'TASK_STEP'
+WHERE  a.family = 'TASK_STEP' AND s.step_order = 1
 ORDER  BY t.domain, a.action_id;
 ```
+
+> ⚠️ **`s.step_order = 1` 필수** — 없으면 다단계 업무(`FR-S-FIN-07` 등)의 2번째 이후 단계
+> action까지 딸려 나와 같은 업무가 카탈로그에 여러 행으로 중복된다. 카탈로그는 "사용자가
+> 새로 시작할 수 있는 진입점" 목록이라 업무당 1행이어야 한다.
+>
+> **`task_type_id`를 함께 뽑는 이유**: 렌더링은 `action_id` 기준이지만(아래 예시), 3-3절
+> 출력 스키마가 실제로 고르게 하는 값은 `task_candidates[].task_type_id`다. 카탈로그 생성
+> 시점에 `task_type_id`도 같이 가져와야 3-2-1절의 enum 제약을 걸 수 있다.
 
 렌더링 결과:
 ```
@@ -227,6 +235,12 @@ var parsed = chatClient.prompt()
         .call()
         .entity(TurnParseResult.class);   // ★ 스키마 강제. 파싱 실패 분기가 사라진다
 ```
+
+> ⚠️ **실제 구현은 `.entity(Class)`를 쓰지 않는다.** `.entity(Class)`는 record 구조에서
+> 스키마를 자동 생성하므로 `task_type_id`를 카탈로그 enum으로 제한할 방법이 없다. 대신
+> `OpenAiChatModel.ResponseFormat`에 카탈로그로 직접 만든 JSON Schema를 실어 호출하고,
+> 응답 본문을 수동으로 역직렬화한다(`TurnParseResponseSchema`/`RawTurnParseResult`). 위
+> 코드는 "구조화 출력으로 스키마를 강제한다"는 의도를 보여주는 예시로 남겨둔다.
 
 ⚠️ **네이티브 tool-calling 루프는 쓰지 않는다.** 모델이 tool_call을 뱉고 → 서버가 실행하고 →
 결과를 돌려주고 → 모델이 최종 응답을 만드는 왕복은 **LLM 호출 2회**다. 3-1절이 못 박은
