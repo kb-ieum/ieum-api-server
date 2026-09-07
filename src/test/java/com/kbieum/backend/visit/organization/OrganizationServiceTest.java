@@ -29,8 +29,10 @@ class OrganizationServiceTest {
     void 만석인_슬롯도_포함해_시작시각순_조회결과를_그대로_반환한다() {
         LocalDate date = LocalDate.of(2026, 9, 15);
         List<OrganizationSlot> slots = List.of(
-                new OrganizationSlot("sl_1", LocalTime.of(9, 0), LocalTime.of(9, 30), 2),
-                new OrganizationSlot("sl_2", LocalTime.of(9, 30), LocalTime.of(10, 0), 0)
+                new OrganizationSlot("sl_1", "org_1", date,
+                        LocalTime.of(9, 0), LocalTime.of(9, 30), 2),
+                new OrganizationSlot("sl_2", "org_1", date,
+                        LocalTime.of(9, 30), LocalTime.of(10, 0), 0)
         );
         when(organizationSlotRepository.existsOrganization("org_1")).thenReturn(true);
         when(organizationSlotRepository.findByOrganizationAndDate("org_1", date)).thenReturn(slots);

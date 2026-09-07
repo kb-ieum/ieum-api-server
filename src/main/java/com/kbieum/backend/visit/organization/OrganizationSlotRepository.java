@@ -23,12 +23,14 @@ public class OrganizationSlotRepository {
 
     public List<OrganizationSlot> findByOrganizationAndDate(String orgId, LocalDate date) {
         return jdbcTemplate.query("""
-                SELECT slot_id, start_time, end_time, available_count
+                SELECT slot_id, org_id, slot_date, start_time, end_time, available_count
                 FROM org_slot
                 WHERE org_id = ? AND slot_date = ?
                 ORDER BY start_time, slot_id
                 """, (resultSet, rowNumber) -> new OrganizationSlot(
                 resultSet.getString("slot_id"),
+                resultSet.getString("org_id"),
+                resultSet.getObject("slot_date", java.time.LocalDate.class),
                 resultSet.getObject("start_time", java.time.LocalTime.class),
                 resultSet.getObject("end_time", java.time.LocalTime.class),
                 resultSet.getInt("available_count")

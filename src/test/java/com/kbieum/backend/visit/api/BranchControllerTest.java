@@ -27,8 +27,10 @@ class BranchControllerTest {
     void 슬롯_목록을_API_명세의_표시값으로_변환한다() {
         LocalDate date = LocalDate.of(2026, 9, 15);
         when(organizationService.findSlots("org_1", date)).thenReturn(List.of(
-                new OrganizationSlot("sl_1", LocalTime.of(9, 0), LocalTime.of(9, 30), 2),
-                new OrganizationSlot("sl_2", LocalTime.of(15, 30), LocalTime.of(16, 0), 0)
+                new OrganizationSlot("sl_1", "org_1", date,
+                        LocalTime.of(9, 0), LocalTime.of(9, 30), 2),
+                new OrganizationSlot("sl_2", "org_1", date,
+                        LocalTime.of(15, 30), LocalTime.of(16, 0), 0)
         ));
 
         BranchSlotResponse response = branchController.getSlots("org_1", date);
