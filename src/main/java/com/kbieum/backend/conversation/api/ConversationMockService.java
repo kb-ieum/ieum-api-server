@@ -1,6 +1,8 @@
 package com.kbieum.backend.conversation.api;
 
 import com.kbieum.backend.contract.envelope.Envelope;
+import com.kbieum.backend.conversation.session.Session;
+import com.kbieum.backend.conversation.session.SessionStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -17,10 +19,13 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>다음 이슈들이 이 클래스를 대체한다:
  * <ul>
- *   <li>이슈 #2 — 진짜 세션 저장소(TTL 30분, 업무 대기열)가 {@code sessionsByDevice}를 대체</li>
  *   <li>이슈 #4 — LLM 턴 파싱이 고정 응답 문구를 대체</li>
  *   <li>이슈 #6 — ActionHandler 디스패치가 이 서비스 전체를 대체</li>
  * </ul>
+ *
+ * <p>세션은 {@link SessionStore}(이슈 #2)가 유휴 30분 TTL로 관리한다. 인증이 아직 없어
+ * {@code deviceId}를 세션의 {@code userId} 자리에 임시로 쓴다 — 진짜 사용자 식별은 auth
+ * 레인 몫이다.
  */
 @Slf4j
 @Service
@@ -29,19 +34,37 @@ public class ConversationMockService {
     /** 폴링 흐름(processing → ready)이 실제로 보이도록 두는 인위적 지연. */
     private static final Duration MOCK_PROCESSING_DELAY = Duration.ofMillis(800);
 
-    private final Map<String, String> sessionsByDevice = new ConcurrentHashMap<>();
+    private final SessionStore sessionStore;
+    private final Map<String, String> sessionIdByDevice = new ConcurrentHashMap<>();
     private final Map<String, PendingTurn> pendingTurns = new ConcurrentHashMap<>();
 
     @Value("${app.session.poll-after-ms}")
     private long pollAfterMs;
 
+    public ConversationMockService(SessionStore sessionStore) {
+        this.sessionStore = sessionStore;
+    }
+
     public MessageAcceptedResponse accept(String deviceId, MessageRequest request) {
-        // ★ 임시: 기기당 세션 하나만 재사용한다. 유휴 30분 TTL·재생성 규칙은 이슈 #2에서 구현한다.
-        String sessionId = sessionsByDevice.computeIfAbsent(deviceId, id -> newId("cs"));
+        String sessionId = resolveSession(deviceId).getSessionId();
         String requestId = newId("rq");
         pendingTurns.put(requestId, new PendingTurn(Instant.now(), request.text()));
         log.debug("발화 접수: device={} session={} requestId={} text={}", deviceId, sessionId, requestId, request.text());
         return new MessageAcceptedResponse(sessionId, requestId, pollAfterMs);
+    }
+
+    /** 기억해둔 세션이 아직 살아 있으면 그대로 쓰고, 없거나 유휴 TTL을 넘겼으면 새로 만든다. */
+    private Session resolveSession(String deviceId) {
+        String rememberedId = sessionIdByDevice.get(deviceId);
+        if (rememberedId != null) {
+            var existing = sessionStore.find(rememberedId);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+        }
+        Session session = sessionStore.create(deviceId);
+        sessionIdByDevice.put(deviceId, session.getSessionId());
+        return session;
     }
 
     public TurnPollResponse poll(String requestId) {
