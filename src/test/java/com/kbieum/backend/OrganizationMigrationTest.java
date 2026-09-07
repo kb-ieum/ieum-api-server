@@ -30,6 +30,17 @@ class OrganizationMigrationTest {
                   AND p.lat IS NOT NULL
                   AND p.lng IS NOT NULL
                 """, Integer.class)).isEqualTo(3);
+
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT o.name
+                FROM organization o
+                WHERE o.org_id = 'org_2'
+                """, String.class)).isEqualTo("KB국민은행 동해지점");
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT o.name
+                FROM organization o
+                WHERE o.org_id = 'org_3'
+                """, String.class)).isEqualTo("KB국민은행 영주지점");
     }
 
     @Test
