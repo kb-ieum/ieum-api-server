@@ -1,8 +1,8 @@
 package com.kbieum.backend.schedule.life;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDate;
+import tools.jackson.databind.JsonNode;
 
 public record SchedulePatchRequest(
         String title,

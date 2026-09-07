@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.node.NullNode;
-import com.fasterxml.jackson.databind.node.TextNode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,6 +17,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.node.NullNode;
+import tools.jackson.databind.node.StringNode;
 
 @ExtendWith(MockitoExtension.class)
 class LifeScheduleServiceTest {
@@ -100,7 +100,7 @@ class LifeScheduleServiceTest {
 
         ScheduleResponse.Detail response = service.update(
                 "user_1", "sc_4",
-                new SchedulePatchRequest(null, null, null, TextNode.valueOf("15:30"), null));
+                new SchedulePatchRequest(null, null, null, StringNode.valueOf("15:30"), null));
 
         assertThat(response.eventTime()).isEqualTo("15:30");
         assertThat(response.eventDatetimeDisplay()).isEqualTo("9월 15일 (화) 오후 3시 30분");

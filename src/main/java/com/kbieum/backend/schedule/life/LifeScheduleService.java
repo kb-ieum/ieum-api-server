@@ -1,6 +1,5 @@
 package com.kbieum.backend.schedule.life;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import java.time.Clock;
@@ -18,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 @Service
 @RequiredArgsConstructor
@@ -144,11 +144,11 @@ public class LifeScheduleService {
         if (value.isNull()) {
             return null;
         }
-        if (!value.isTextual()) {
+        if (!value.isString()) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "event_time은 HH:mm 문자열이어야 합니다");
         }
         try {
-            return LocalTime.parse(value.textValue(), DateTimeFormatter.ofPattern("HH:mm"));
+            return LocalTime.parse(value.stringValue(), DateTimeFormatter.ofPattern("HH:mm"));
         } catch (DateTimeException exception) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "event_time은 HH:mm 형식이어야 합니다");
         }

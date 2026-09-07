@@ -12,9 +12,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
 class ScheduleControllerTest {
+
+    private static final JsonMapper JSON = JsonMapper.shared();
 
     @Mock
     private LifeScheduleService service;
@@ -58,5 +61,15 @@ class ScheduleControllerTest {
         assertThat(response.getStatusCode().value()).isEqualTo(204);
         assertThat(response.getBody()).isNull();
         verify(service).delete("user_1", "sc_1");
+    }
+
+    @Test
+    void 일정시각은_Spring_Boot4_JSON노드로_역직렬화된다() throws Exception {
+        SchedulePatchRequest request = JSON.readValue("""
+                {"event_time":"15:00"}
+                """, SchedulePatchRequest.class);
+
+        assertThat(request.eventTime().isString()).isTrue();
+        assertThat(request.eventTime().stringValue()).isEqualTo("15:00");
     }
 }
