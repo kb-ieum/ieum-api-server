@@ -1,0 +1,42 @@
+package com.kbieum.backend.nlu.llm;
+
+import com.kbieum.backend.nlu.catalog.ActionCatalogEntry;
+import com.kbieum.backend.nlu.catalog.ActionCatalogRenderer;
+import java.util.List;
+
+/**
+ * 시스템 프롬프트(고정, 캐싱 대상) 조립 — docs/backend/04-conversation-pipeline.md 3-2절.
+ *
+ * <p>같은 카탈로그가 들어오면 항상 같은 문자열을 만든다 — OpenAI 자동 프롬프트 캐싱이
+ * 요청 프리픽스 완전 동일을 요구하기 때문이다(3-9절).
+ */
+final class SystemPromptBuilder {
+
+    private SystemPromptBuilder() {
+    }
+
+    static String build(List<ActionCatalogEntry> catalog) {
+        return """
+                당신은 시니어 사용자를 위한 은행·생활 도우미 '이음'의 발화 이해 엔진입니다.
+                사용자의 새 발화를 보고 다음을 한 번에 판단하세요.
+
+                1. is_answer_to_question — 마지막 시스템 질문에 대한 답인지. 질문이 없었으면 null.
+                2. task_candidates — 발화에 담긴 업무 의도. 여러 개면 전부 포함하고, 하나로
+                   합치거나 대표만 고르지 마세요. 업무 종류를 특정할 수 없으면 task_type_id를
+                   null로 두되 후보 자체는 남기세요. slots는 아래 업무 카탈로그의 필드 이름을
+                   key로, 발화에서 채운 값을 value로 하는 JSON 객체를 문자열로 직렬화해 넣으세요.
+                3. residual_text — 위 업무들로 분류되지 않고 남는 부분(잡담 소재).
+                4. safety_category — normal(평소 대화·업무) / out_of_scope(의료 진단·법률 자문 등
+                   서비스 범위 밖) / crisis(자·타해, 응급 상황 등 위기 신호) 중 하나.
+                5. empathy_line — 사용자가 한 말에 맞춘 공감 한마디. 1문장 40자 이내, 업무 처리
+                   내용이나 진단·처방·약속을 담지 않습니다. safety_category가 normal이 아니거나
+                   감정 표현이 없는 업무성 발화면 null.
+
+                confidence는 자기보고 확신도이며 후보를 버리는 기준으로 쓰지 않습니다 — 그대로
+                보고하세요.
+
+                ## 업무 카탈로그 ([FIN]/[LIFE] 도메인 태그)
+                %s
+                """.formatted(ActionCatalogRenderer.render(catalog));
+    }
+}
