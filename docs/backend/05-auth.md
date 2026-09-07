@@ -207,9 +207,9 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 
 ## 9. 구현 체크리스트
 
-- [ ] `SecurityFilterChain` — STATELESS, CSRF off, permitAll 목록, JWT 필터
-- [ ] `AuthenticationEntryPoint` — 401을 공통 에러 형식으로
-- [ ] `JwtAuthenticationFilter` — JJWT 검증 + `X-Device-Id` 검증
+- [x] `SecurityFilterChain` — STATELESS, CSRF off, permitAll 목록, JWT 필터
+- [x] `AuthenticationEntryPoint` — 401을 공통 에러 형식으로
+- [x] `JwtAuthenticationFilter` — JJWT 검증 + `X-Device-Id` 검증
 - [ ] `BCryptPasswordEncoder` 빈
 - [ ] OTP 생성·보관(3분)·검증 + `ticket`(300초)
 - [ ] SOLAPI 동기 발송 + `502 UPSTREAM_ERROR` 변환 + **bypass-code 프로파일 분기**
