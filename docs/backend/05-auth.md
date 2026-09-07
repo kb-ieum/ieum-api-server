@@ -20,6 +20,11 @@
 
 ## 2. Spring Security — JWT 필터 하나만
 
+> #46 구현 상태: 아래 설정은 최종 통합 목표다. 인증 기능 구현 기간에는
+> `anyRequest().permitAll()`을 사용하고 JWT 필터의 빈 등록과 Security 체인 등록을
+> 유예한다. JWT 발급·검증 및 공통 401 응답 구현은 유지한다.
+> PIN·생체·갱신/로그아웃·재인증 게이트·업무 인증 핸들러 구현 후 필터를 적용한다.
+
 ```
 · 세션 STATELESS, CSRF 비활성 (순수 REST + 토큰)
 · permitAll : /auth/sms/**, /auth/signup, /auth/login/**, /auth/token/refresh,
@@ -207,9 +212,20 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 
 ## 9. 구현 체크리스트
 
-- [x] `SecurityFilterChain` — STATELESS, CSRF off, permitAll 목록, JWT 필터
+### #46 SMS 새 기기 로그인 구현 상태
+
+- `POST /api/v1/auth/login/sms`: LOGIN ticket을 한 번 소비하고 ticket의 전화번호로 기존 사용자를 조회한다.
+- 새 기기는 등록하고, 같은 사용자 기기는 유지하며, 다른 사용자 소유 기기는 거부한다.
+- 회원가입과 동일한 세션 발급 서비스를 사용하고 `next_step: PIN_SETUP`을 반환한다.
+- `account_linked`는 finance 미구현으로 합의된 임시 값 `false`를 반환한다.
+  TODO: 금융 모듈 구현 후 contract 포트를 합의·추가하여 실제 계좌 연동 여부를 연결한다.
+  그전에는 클라이언트가 계좌 연동 안내로 이동할 수 있다.
+
+- [ ] `SecurityFilterChain` 최종 적용 — STATELESS, CSRF off, 공개 API만 permitAll, 나머지 authenticated
 - [x] `AuthenticationEntryPoint` — 401을 공통 에러 형식으로
 - [x] `JwtAuthenticationFilter` — JJWT 검증 + `X-Device-Id` 검증
+- [ ] JWT 필터를 Security 체인에 등록하고 서블릿 필터 중복 등록 방지
+- [ ] 전체 인증 흐름에서 Access Token·X-Device-Id·SecurityContext·공통 401 통합 검증
 - [ ] `BCryptPasswordEncoder` 빈
 - [ ] OTP 생성·보관(3분)·검증 + `ticket`(300초)
 - [ ] SOLAPI 동기 발송 + `502 UPSTREAM_ERROR` 변환 + **bypass-code 프로파일 분기**

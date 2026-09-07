@@ -11,11 +11,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /** Bearer JWT와 X-Device-Id를 검증해 SecurityContext를 구성한다. */
-@Component
+// #46: 최종 인증 통합 전에는 빈으로 등록하지 않는다(서블릿 필터 자동 등록도 방지).
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
