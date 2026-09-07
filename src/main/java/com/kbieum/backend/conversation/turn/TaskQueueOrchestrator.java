@@ -1,0 +1,114 @@
+package com.kbieum.backend.conversation.turn;
+
+import com.kbieum.backend.contract.action.ActionId;
+import com.kbieum.backend.contract.port.TaskProgressPort;
+import com.kbieum.backend.contract.value.ActionProgressId;
+import com.kbieum.backend.conversation.session.QueueItemStatus;
+import com.kbieum.backend.conversation.session.Session;
+import com.kbieum.backend.conversation.session.TaskQueueItem;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 대화 오케스트레이터의 업무 큐 판단 — docs/backend/04-conversation-pipeline.md 4절.
+ * 이슈 #6 완료 조건 1·2·4를 이 클래스가 구현한다.
+ *
+ * <p>★ 큐 항목({@link TaskQueueItem})은 {@code task_type_id}만 들고 있고 진입
+ * {@link ActionId}는 없다(docs/backend/03-database.md 7절 스키마와 1:1). 실제로는
+ * {@code task_type_id → action_id} 매핑이 {@code ACTION_MASTER}·{@code TASK_STEP}
+ * 조인에서 나오는데, 그 카탈로그 조회(nlu/catalog)는 LLM 파싱(이슈 #4, 이번엔 보류)과
+ * 함께 붙는다. 그래서 이 이슈에서는 <b>큐에 넣는 쪽이 진입 action을 함께 전달</b>하고,
+ * 이 클래스는 그것을 {@code queueItemId} 기준 사이드 테이블로만 들고 있는다.
+ * 이 가정은 #4가 붙으면 자연히 사라진다.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class TaskQueueOrchestrator {
+
+    private final TaskProgressPort taskProgressPort;
+    private final ActionProgressStore actionProgressStore;
+
+    private final Map<String, ActionId> entryActionByQueueItem = new ConcurrentHashMap<>();
+
+    /** 새 후보 하나를 그 세션의 큐에 {@code pending}으로 추가한다. DB에는 아무것도 남기지 않는다(영속화 경계는 승격 시점). */
+    public TaskQueueItem enqueue(Session session, String taskTypeId, ActionId entryAction,
+                                  Map<String, Object> slots, double confidence, int mentionOrder, Instant now) {
+        String queueItemId = "tq_" + newLocalId();
+        TaskQueueItem item = new TaskQueueItem(queueItemId, taskTypeId, QueueItemStatus.PENDING,
+                slots, confidence, now, mentionOrder, null);
+        session.getTaskQueue().add(item);
+        entryActionByQueueItem.put(queueItemId, entryAction);
+        log.debug("큐 항목 추가: session={} taskTypeId={} entryAction={}", session.getSessionId(), taskTypeId, entryAction);
+        return item;
+    }
+
+    /**
+     * 진행중 업무가 없으면 대기열에서 하나 골라 승격한다(4-2·4-3절 처리 순서).
+     * 승격 = 영속화 경계 — {@link TaskProgressPort#createInstance}로 {@code TASK_INSTANCE}를
+     * 만들고, 그 진입 action의 {@code ACTION_PROGRESS}도 함께 만든다.
+     *
+     * @return 승격된 항목이 없으면(진행중 업무가 이미 있거나 큐가 비었으면) empty.
+     */
+    public Optional<Promotion> promoteNextIfIdle(Session session) {
+        if (session.getInProgressQueueItemId() != null) {
+            return Optional.empty(); // ★ 완료 조건 1 — in_progress는 세션당 최대 1개
+        }
+
+        List<TaskQueueItem> pending = session.getTaskQueue().stream()
+                .filter(item -> item.status() == QueueItemStatus.PENDING)
+                .sorted(Comparator
+                        .comparingInt((TaskQueueItem item) -> isLocationConfirmingSchedule(item.taskTypeId()) ? 0 : 1)
+                        .thenComparingInt(TaskQueueItem::mentionOrder))
+                .toList();
+        if (pending.isEmpty()) {
+            return Optional.empty();
+        }
+
+        TaskQueueItem chosen = pending.get(0);
+        ActionId entryAction = entryActionByQueueItem.get(chosen.queueItemId());
+
+        String taskInstanceId = taskProgressPort.createInstance(session.getUserId(), session.getSessionId(), entryAction);
+
+        TaskQueueItem promoted = new TaskQueueItem(chosen.queueItemId(), chosen.taskTypeId(),
+                QueueItemStatus.IN_PROGRESS, chosen.slots(), chosen.confidence(), chosen.createdAt(),
+                chosen.mentionOrder(), taskInstanceId);
+        replace(session, chosen, promoted);
+        session.setInProgressQueueItemId(promoted.queueItemId());
+
+        ActionProgressId actionProgressId = actionProgressStore.create(session.getUserId(), session.getSessionId(), entryAction);
+
+        log.debug("큐 항목 승격: session={} queueItemId={} taskInstanceId={} entryAction={}",
+                session.getSessionId(), promoted.queueItemId(), taskInstanceId, entryAction);
+        return Optional.of(new Promotion(promoted, entryAction, actionProgressId));
+    }
+
+    /** ★ 4-2절 1항 — 장소가 확정되는 일정류를 다른 후보보다 먼저 처리한다. 닫힌 집합 룰: 지금은 FR-S-LIFE-01 하나뿐이다. */
+    private static boolean isLocationConfirmingSchedule(String taskTypeId) {
+        return "FR-S-LIFE-01".equals(taskTypeId);
+    }
+
+    private void replace(Session session, TaskQueueItem oldItem, TaskQueueItem newItem) {
+        List<TaskQueueItem> queue = session.getTaskQueue();
+        int index = queue.indexOf(oldItem);
+        if (index >= 0) {
+            queue.set(index, newItem);
+        }
+    }
+
+    private static String newLocalId() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    }
+
+    public record Promotion(TaskQueueItem queueItem, ActionId actionId, ActionProgressId actionProgressId) {
+    }
+}
