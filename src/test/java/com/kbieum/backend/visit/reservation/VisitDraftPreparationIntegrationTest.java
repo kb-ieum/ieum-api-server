@@ -3,8 +3,8 @@ package com.kbieum.backend.visit.reservation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kbieum.backend.TestcontainersConfiguration;
+import com.kbieum.backend.contract.port.ReservationDraftPort;
 import com.kbieum.backend.contract.value.ProgressId;
-import com.kbieum.backend.visit.api.ReservationDraftResponse;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -25,7 +25,7 @@ class VisitDraftPreparationIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
     @Autowired
-    private VisitDraftPreparationService service;
+    private ReservationDraftPort reservationDraftPort;
 
     @Test
     void 거주지_초안부터_생활일정_인근지점_최적화와_확인응답까지_연결한다() {
@@ -34,17 +34,14 @@ class VisitDraftPreparationIntegrationTest {
         prepareOrganizationsAndSlots(date);
         prepareLifeSchedule(date);
 
-        ReservationDraft result = service.prepare(
+        ReservationDraftPort.DraftView result = reservationDraftPort.createFromHome(
                 "cs_visit_flow", "ti_visit_flow", new ProgressId("pg_visit_flow"),
                 37.0, 127.0).orElseThrow();
-        ReservationDraftResponse response = ReservationDraftResponse.from(result);
 
         assertThat(result.orgId()).isEqualTo("org_schedule");
         assertThat(result.slotId()).isEqualTo("sl_schedule_1000");
         assertThat(result.source()).isEqualTo("visit03_optimized");
         assertThat(result.optimizationReason()).contains("병원");
-        assertThat(response.draft().source()).isEqualTo("visit03_optimized");
-        assertThat(response.draft().optimizationReason()).contains("병원");
     }
 
     private void prepareTask() {
