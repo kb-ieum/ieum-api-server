@@ -61,6 +61,25 @@ class VisitDraftPreparationServiceTest {
         verify(visitOptimizationService, never()).optimize("user_1");
     }
 
+    @Test
+    void 예약초안_포트의_거주지_생성도_최적화된_응답을_반환한다() {
+        ProgressId progressId = new ProgressId("pg_1");
+        ReservationDraft automatic = draft("auto_nearest", "org_home", "sl_home", null);
+        ReservationDraft optimized = draft(
+                "visit03_optimized", "org_hospital", "sl_hospital", "병원 가시는 길에 있어서요");
+        when(reservationDraftService.createFromHome(
+                "cs_1", "ti_1", progressId, 36.9, 129.3)).thenReturn(Optional.of(view(automatic)));
+        when(reservationDraftService.findBySession("cs_1")).thenReturn(Optional.of(automatic));
+        when(visitOptimizationService.optimize("user_1")).thenReturn(Optional.of(optimized));
+
+        DraftView result = service.createFromHome(
+                "cs_1", "ti_1", progressId, 36.9, 129.3).orElseThrow();
+
+        assertThat(result.source()).isEqualTo("visit03_optimized");
+        assertThat(result.orgId()).isEqualTo("org_hospital");
+        verify(visitOptimizationService).optimize("user_1");
+    }
+
     private static ReservationDraft draft(String source, String orgId, String slotId, String reason) {
         return new ReservationDraft(
                 "user_1", "cs_1", "ti_1", "pg_1", "FR-S-FIN-09", "대출 상담 예약",
