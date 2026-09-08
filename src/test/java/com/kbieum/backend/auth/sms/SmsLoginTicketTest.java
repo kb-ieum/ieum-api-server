@@ -6,6 +6,7 @@ import com.kbieum.backend.auth.device.DeviceRepository;
 import com.kbieum.backend.auth.session.AuthSessionService;
 import com.kbieum.backend.auth.user.User;
 import com.kbieum.backend.auth.user.UserRepository;
+import com.kbieum.backend.contract.port.AccountLinkedPort;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import java.time.Clock;
@@ -28,7 +29,8 @@ class SmsLoginTicketTest {
         AuthSessionService sessions = mock(AuthSessionService.class);
         when(users.findByPhoneNumber("01011110001")).thenReturn(Optional.of(
                 new User("us_1", "01011110001", "홍길동", now, null)));
-        SmsLoginService service = new SmsLoginService(tickets, users, mock(DeviceRepository.class), sessions, clock);
+        SmsLoginService service = new SmsLoginService(tickets, users, mock(DeviceRepository.class), sessions,
+                mock(AccountLinkedPort.class), clock);
         String ticket = tickets.issue("01011110001", OtpPurpose.LOGIN);
         service.login("dev_1", new SmsLoginRequest(ticket));
         assertThatThrownBy(() -> service.login("dev_1", new SmsLoginRequest(ticket)))

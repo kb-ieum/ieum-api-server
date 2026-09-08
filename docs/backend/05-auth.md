@@ -220,9 +220,8 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 - `POST /api/v1/auth/login/sms`: LOGIN ticket을 한 번 소비하고 ticket의 전화번호로 기존 사용자를 조회한다.
 - 새 기기는 등록하고, 같은 사용자 기기는 유지하며, 다른 사용자 소유 기기는 거부한다.
 - 회원가입과 동일한 세션 발급 서비스를 사용하고 `next_step: PIN_SETUP`을 반환한다.
-- `account_linked`는 finance 미구현으로 합의된 임시 값 `false`를 반환한다.
-  TODO: 금융 모듈 구현 후 contract 포트를 합의·추가하여 실제 계좌 연동 여부를 연결한다.
-  그전에는 클라이언트가 계좌 연동 안내로 이동할 수 있다.
+- PIN·SMS 로그인 응답의 `account_linked`는 `AccountLinkedPort`를 통해 로그인 사용자의 실제
+  계좌 보유 여부를 조회한다. auth는 finance 저장소를 직접 참조하지 않는다 (#114).
 
 - [ ] `SecurityFilterChain` 최종 적용 — STATELESS, CSRF off, 공개 API만 permitAll, 나머지 authenticated
 - [x] `AuthenticationEntryPoint` — 401을 공통 에러 형식으로

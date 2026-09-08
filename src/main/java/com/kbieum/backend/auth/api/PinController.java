@@ -34,8 +34,8 @@ public class PinController {
     public PinLoginResponse login(
             @RequestHeader(value = "X-Device-Id", required = false) String deviceId,
             @RequestBody(required = false) PinRequest request) {
-        // TODO(finance): 계좌 연동 조회 포트 연결 전까지 합의된 임시 응답 false를 반환한다.
-        return PinLoginResponse.from(service.login(deviceId, request), false);
+        LoginResult result = service.login(deviceId, request);
+        return PinLoginResponse.from(result.session(), result.accountLinked());
     }
 
     @ExceptionHandler(ApiException.class)

@@ -9,6 +9,7 @@ import com.kbieum.backend.auth.user.User;
 import com.kbieum.backend.auth.user.UserRepository;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
+import com.kbieum.backend.contract.port.AccountLinkedPort;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,7 +27,8 @@ class SmsLoginServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final DeviceRepository devices = mock(DeviceRepository.class);
     private final AuthSessionService sessions = mock(AuthSessionService.class);
-    private final SmsLoginService service = new SmsLoginService(tickets, users, devices, sessions,
+    private final AccountLinkedPort accountLinked = mock(AccountLinkedPort.class);
+    private final SmsLoginService service = new SmsLoginService(tickets, users, devices, sessions, accountLinked,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     private void loginTicket() {
@@ -41,7 +43,9 @@ class SmsLoginServiceTest {
         loginTicket();
         var issued = new AuthSessionService.IssuedSession("access", "refresh", Duration.ofMinutes(30));
         when(sessions.issue("us_1", "dev_new")).thenReturn(issued);
-        assertThat(service.login(" dev_new ", new SmsLoginRequest("tk_login"))).isEqualTo(issued);
+        when(accountLinked.isLinked("us_1")).thenReturn(true);
+        assertThat(service.login(" dev_new ", new SmsLoginRequest("tk_login")))
+                .isEqualTo(new LoginResult(issued, true));
         var device = ArgumentCaptor.forClass(Device.class);
         verify(devices).save(device.capture());
         assertThat(device.getValue().getDeviceId()).isEqualTo("dev_new");

@@ -14,7 +14,6 @@ import com.kbieum.backend.auth.credential.AuthCredential;
 import com.kbieum.backend.auth.credential.AuthCredentialRepository;
 import com.kbieum.backend.auth.device.Device;
 import com.kbieum.backend.auth.device.DeviceRepository;
-import com.kbieum.backend.auth.session.AuthSessionService;
 import com.kbieum.backend.auth.user.User;
 import com.kbieum.backend.auth.user.UserRepository;
 import com.kbieum.backend.contract.port.ChannelEvaluationPort;
@@ -66,7 +65,6 @@ class AuthFinanceFlowIntegrationTest {
     @Autowired AuthCredentialRepository credentials;
     @Autowired AccountRepository accounts;
     @Autowired AccountConsentRepository consents;
-    @Autowired AuthSessionService sessions;
     @Autowired BCryptPasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
     @Autowired Clock clock;
@@ -74,8 +72,6 @@ class AuthFinanceFlowIntegrationTest {
     @MockitoBean TurnParser turnParser;
     @MockitoBean TtsService ttsService;
     @MockitoBean ChannelEvaluationPort channelEvaluationPort;
-
-    private String accessToken;
 
     @BeforeEach
     void setUp() {
@@ -91,8 +87,6 @@ class AuthFinanceFlowIntegrationTest {
                 "입출금", new BigDecimal("320000"), true, now, now));
         consents.saveAndFlush(new AccountConsent("co_auth_finance_flow", USER_ID, ConsentType.transfer,
                 now, now.plusSeconds(86400), ConsentStatus.active));
-        accessToken = sessions.issue(USER_ID, DEVICE_ID).accessToken();
-
         when(ttsService.synthesizeToUrl(any())).thenReturn(Optional.empty());
         when(channelEvaluationPort.evaluate(any())).thenReturn(Optional.empty());
         when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(
@@ -127,6 +121,14 @@ class AuthFinanceFlowIntegrationTest {
 
     @Test
     void 로그인부터_즐겨찾기_SELF_AUTH_송금_조회까지_같은_사용자와_기기로_이어진다() throws Exception {
+        String loginBody = mvc.perform(post("/api/v1/auth/login/pin")
+                        .header("X-Device-Id", DEVICE_ID)
+                        .contentType("application/json")
+                        .content("{\"pin\":\"1234\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.account_linked").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String accessToken = objectMapper.readTree(loginBody).path("access_token").asText();
         String authorization = "Bearer " + accessToken;
 
         mvc.perform(post("/api/v1/favorites")
