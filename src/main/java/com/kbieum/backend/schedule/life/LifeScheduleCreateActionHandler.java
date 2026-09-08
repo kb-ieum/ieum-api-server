@@ -6,6 +6,7 @@ import com.kbieum.backend.contract.action.ActionOutcome;
 import com.kbieum.backend.contract.action.ActionRequest;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
+import com.kbieum.backend.contract.port.AddressPort;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -28,6 +29,7 @@ public class LifeScheduleCreateActionHandler implements ActionHandler {
             "네, 적어뒀어요. 다녀오시고 좀 어떠신지도 알려주세요.";
 
     private final LifeScheduleRepository repository;
+    private final AddressPort addressPort;
 
     @Override
     public ActionId supports() {
@@ -102,14 +104,18 @@ public class LifeScheduleCreateActionHandler implements ActionHandler {
         }
     }
 
-    private static String parseAddressId(Object value) {
+    private String parseAddressId(Object value) {
         if (value == null || String.valueOf(value).isBlank()) {
             return null;
         }
         if (!(value instanceof String addressId)) {
             throw validation("place는 address_id 문자열이어야 합니다");
         }
-        return addressId.trim();
+        String normalized = addressId.trim();
+        if (addressPort.findById(normalized).isEmpty()) {
+            throw validation("존재하지 않는 장소입니다");
+        }
+        return normalized;
     }
 
     private static String scheduleId(ActionRequest request) {

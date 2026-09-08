@@ -254,6 +254,12 @@ public interface HomeLocationPort {
     Optional<HomeLocation> findHome(String userId);
     record HomeLocation(double lat, double lng) { }
 }
+
+/** auth 모듈이 구현. schedule이 ADDRESS를 직접 조회하지 않고 일정 장소를 표시·검증할 때 쓴다. */
+public interface AddressPort {
+    Optional<AddressView> findById(String addressId);
+    record AddressView(String addressId, String addressText, Double lat, Double lng) { }
+}
 ```
 
 ---

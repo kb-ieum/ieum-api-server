@@ -9,11 +9,13 @@ import com.kbieum.backend.contract.action.ActionOutcome;
 import com.kbieum.backend.contract.action.ActionRequest;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
+import com.kbieum.backend.contract.port.AddressPort;
 import com.kbieum.backend.contract.value.ActionProgressId;
 import com.kbieum.backend.contract.value.ProgressId;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,15 +29,21 @@ class LifeScheduleCreateActionHandlerTest {
     @Mock
     private LifeScheduleRepository repository;
 
+    @Mock
+    private AddressPort addressPort;
+
     private LifeScheduleCreateActionHandler handler;
 
     @BeforeEach
     void setUp() {
-        handler = new LifeScheduleCreateActionHandler(repository);
+        handler = new LifeScheduleCreateActionHandler(repository, addressPort);
     }
 
     @Test
     void LIFE_01_일정을_수동으로_등록한다() {
+        org.mockito.Mockito.when(addressPort.findById("ad_hospital"))
+                .thenReturn(Optional.of(new AddressPort.AddressView(
+                        "ad_hospital", "○○정형외과", 37.5, 127.0)));
         ActionRequest request = request(Map.of(
                 "title", "병원",
                 "date", "2099-09-15",
