@@ -51,6 +51,10 @@ public class ReservationDraftService implements ReservationDraftPort {
     ) {
         ReservationQueryRepository.DraftContext context =
                 repository.findDraftContext(taskInstanceId, stepProgressId.value());
+        ReservationDraft current = draftsByUser.get(context.userId());
+        if (isSameUserSelection(current, sessionId, taskInstanceId, stepProgressId)) {
+            return Optional.of(toView(current));
+        }
         int requiredSlotCount = requiredSlotCount(context.expectedDurationMin());
 
         return repository.findOrganizations().stream()
@@ -71,6 +75,19 @@ public class ReservationDraftService implements ReservationDraftPort {
                 });
     }
 
+    private static boolean isSameUserSelection(
+            ReservationDraft current,
+            String sessionId,
+            String taskInstanceId,
+            ProgressId stepProgressId
+    ) {
+        return current != null
+                && "user_selected".equals(current.source())
+                && current.sessionId().equals(sessionId)
+                && current.taskInstanceId().equals(taskInstanceId)
+                && current.stepProgressId().equals(stepProgressId.value());
+    }
+
     @Override
     public Optional<DraftView> get(String sessionId) {
         return Optional.ofNullable(usersBySession.get(sessionId))
@@ -83,6 +100,11 @@ public class ReservationDraftService implements ReservationDraftPort {
 
     public Optional<ReservationDraft> findByUser(String userId) {
         return Optional.ofNullable(draftsByUser.get(userId));
+    }
+
+    Optional<ReservationDraft> findBySession(String sessionId) {
+        return Optional.ofNullable(usersBySession.get(sessionId))
+                .flatMap(this::findByUser);
     }
 
     public ReservationDraft changeOrganization(String userId, String orgId) {
@@ -212,6 +234,11 @@ public class ReservationDraftService implements ReservationDraftPort {
             throw new ApiException(ErrorCode.NOT_FOUND, "예약 초안을 찾을 수 없습니다");
         }
         return draft;
+    }
+
+    private static DraftView toView(ReservationDraft draft) {
+        return new DraftView(draft.orgId(), draft.slotId(), draft.visitDatetime(),
+                draft.source(), draft.optimizationReason(), draft.timeEstimated());
     }
 
     private Optional<OrganizationSlot> earliestAvailable(String orgId, int requiredSlotCount) {
