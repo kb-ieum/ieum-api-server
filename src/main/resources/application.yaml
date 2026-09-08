@@ -71,6 +71,11 @@ management:
 ####################################################################
 app:
 
+  # 해커톤 시연용 거주지 좌표. 실제 서비스에서는 주소 지오코딩 결과로 교체한다.
+  geocoding:
+    mock-home-lat: 36.9055133
+    mock-home-lng: 129.3727583
+
   # 대화 세션 — ieum-spec/shared/07-constants.md 6절
   session:
     ttl: 30m                       # 유휴 TTL. 초과 시 세션 ended, pending 큐 폐기
