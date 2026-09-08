@@ -3,6 +3,7 @@ package com.kbieum.backend.conversation.turn;
 import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.contract.port.TaskProgressPort;
 import com.kbieum.backend.contract.value.ActionProgressId;
+import com.kbieum.backend.contract.value.ProgressId;
 import com.kbieum.backend.conversation.session.QueueItemStatus;
 import com.kbieum.backend.conversation.session.Session;
 import com.kbieum.backend.conversation.session.TaskQueueItem;
@@ -78,11 +79,13 @@ public class TaskQueueOrchestrator {
         ActionId entryAction = entryActionByQueueItem.get(chosen.queueItemId());
 
         String taskInstanceId = taskProgressPort.createInstance(session.getUserId(), session.getSessionId(), entryAction);
+        TaskProgressPort.StepView step = taskProgressPort.currentStep(taskInstanceId);
 
         // ★ 발화에서 이미 채워진 슬롯(voice)을 초기값으로 함께 넘긴다 — GET/PATCH .../fields(이슈 #30)가
         //   이 값을 그대로 보여줄 수 있어야 한다.
         ActionProgressId actionProgressId = actionProgressStore.create(
-                session.getUserId(), session.getSessionId(), entryAction, chosen.slots());
+                session.getUserId(), session.getDeviceId(), session.getSessionId(), entryAction, chosen.slots(),
+                taskInstanceId, step.progressId(), null);
 
         TaskQueueItem promoted = new TaskQueueItem(chosen.queueItemId(), chosen.taskTypeId(),
                 QueueItemStatus.IN_PROGRESS, chosen.slots(), chosen.confidence(), chosen.createdAt(),
@@ -92,7 +95,7 @@ public class TaskQueueOrchestrator {
 
         log.debug("큐 항목 승격: session={} queueItemId={} taskInstanceId={} entryAction={}",
                 session.getSessionId(), promoted.queueItemId(), taskInstanceId, entryAction);
-        return Optional.of(new Promotion(promoted, entryAction, actionProgressId));
+        return Optional.of(new Promotion(promoted, entryAction, actionProgressId, step.progressId()));
     }
 
     /** ★ 4-2절 1항 — 장소가 확정되는 일정류를 다른 후보보다 먼저 처리한다. 닫힌 집합 룰: 지금은 FR-S-LIFE-01 하나뿐이다. */
@@ -108,10 +111,18 @@ public class TaskQueueOrchestrator {
         }
     }
 
+    public ActionProgressId createGate(ActionProgressId parentId, ActionId gate) {
+        ActionProgressStore.Entry parent = actionProgressStore.find(parentId)
+                .orElseThrow(() -> new IllegalStateException("원 action을 찾을 수 없습니다"));
+        return actionProgressStore.create(parent.userId(), parent.deviceId(), parent.sessionId(), gate, Map.of(),
+                parent.taskInstanceId(), parent.progressId(), parentId);
+    }
+
     private static String newLocalId() {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 12);
     }
 
-    public record Promotion(TaskQueueItem queueItem, ActionId actionId, ActionProgressId actionProgressId) {
+    public record Promotion(TaskQueueItem queueItem, ActionId actionId, ActionProgressId actionProgressId,
+                            ProgressId progressId) {
     }
 }

@@ -2,6 +2,7 @@ package com.kbieum.backend.conversation.turn;
 
 import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.contract.value.ActionProgressId;
+import com.kbieum.backend.contract.value.ProgressId;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -28,7 +29,7 @@ public class ActionProgressStore {
 
     /** 초기 필드 없이 만든다({@code voice}로 채워진 슬롯이 없는 경우). */
     public ActionProgressId create(String userId, String sessionId, ActionId actionId) {
-        return create(userId, sessionId, actionId, Map.of());
+        return create(userId, userId, sessionId, actionId, Map.of(), null, null, null);
     }
 
     /**
@@ -37,8 +38,15 @@ public class ActionProgressStore {
      * @param initialFields 발화에서 이미 채워진 슬롯(voice로 채워진 값). {@code null} 허용.
      */
     public ActionProgressId create(String userId, String sessionId, ActionId actionId, Map<String, Object> initialFields) {
+        return create(userId, userId, sessionId, actionId, initialFields, null, null, null);
+    }
+
+    public ActionProgressId create(String userId, String deviceId, String sessionId, ActionId actionId,
+                                   Map<String, Object> initialFields, String taskInstanceId,
+                                   ProgressId progressId, ActionProgressId parentActionProgressId) {
         ActionProgressId id = new ActionProgressId("ap_" + newLocalId());
-        Entry entry = new Entry(userId, sessionId, actionId,
+        Entry entry = new Entry(userId, deviceId, sessionId, actionId, taskInstanceId, progressId,
+                parentActionProgressId,
                 new ConcurrentHashMap<>(), new ConcurrentHashMap<>(), new AtomicBoolean(false));
         if (initialFields != null) {
             initialFields.forEach((key, value) -> {
@@ -85,7 +93,9 @@ public class ActionProgressStore {
      * @param filledVia key → {@code "voice" | "touch"}. 값이 없는 키는 미기재.
      * @param completed {@code /complete}가 이미 성공했는지 — {@code true}면 재제출은 409.
      */
-    public record Entry(String userId, String sessionId, ActionId actionId,
+    public record Entry(String userId, String deviceId, String sessionId, ActionId actionId,
+                         String taskInstanceId, ProgressId progressId,
+                         ActionProgressId parentActionProgressId,
                          Map<String, Object> fields, Map<String, String> filledVia, AtomicBoolean completed) {
     }
 }

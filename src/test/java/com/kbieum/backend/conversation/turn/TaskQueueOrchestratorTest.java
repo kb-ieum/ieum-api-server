@@ -103,7 +103,8 @@ class TaskQueueOrchestratorTest {
 
         @Override
         public StepView currentStep(String taskInstanceId) {
-            throw new UnsupportedOperationException();
+            return new StepView("st_1", new com.kbieum.backend.contract.value.ProgressId("pg_1"),
+                    1, ActionId.FIN_04_TRANSFER, java.util.List.of(), false, 0);
         }
 
         @Override

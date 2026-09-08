@@ -22,6 +22,7 @@ public class Session {
 
     private final String sessionId;
     private final String userId;
+    private final String deviceId;
     private SessionStatus status;
     private final Instant startedAt;
     private final int idleTimeoutMinutes;
@@ -41,9 +42,10 @@ public class Session {
      */
     private int turnSeq;
 
-    Session(String sessionId, String userId, Instant startedAt, int idleTimeoutMinutes) {
+    Session(String sessionId, String userId, String deviceId, Instant startedAt, int idleTimeoutMinutes) {
         this.sessionId = sessionId;
         this.userId = userId;
+        this.deviceId = deviceId;
         this.status = SessionStatus.ACTIVE;
         this.startedAt = startedAt;
         this.idleTimeoutMinutes = idleTimeoutMinutes;

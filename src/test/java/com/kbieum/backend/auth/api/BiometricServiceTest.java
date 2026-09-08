@@ -80,6 +80,31 @@ class BiometricServiceTest {
     }
 
     @Test
+    void self_auth_challenge는_action_progress에_귀속된다() {
+        when(sessions.authenticate("access", "dev_1"))
+                .thenReturn(new AuthenticatedUser("us_1", "dev_1"));
+        when(devices.findByDeviceIdAndUserId("dev_1", "us_1"))
+                .thenReturn(Optional.of(new Device("dev_1", "us_1", NOW)));
+        when(credentials.findByUserIdAndDeviceIdAndCredentialType("us_1", "dev_1", CredentialType.BIOMETRIC))
+                .thenReturn(Optional.of(credential));
+
+        var issued = service.issueChallenge("Bearer access", "dev_1",
+                BiometricChallengePurpose.SELF_AUTH, "ap_1");
+
+        assertThat(challenges.consume(issued.challengeId())).get()
+                .extracting(BiometricChallengeStore.Entry::actionProgressId)
+                .isEqualTo("ap_1");
+    }
+
+    @Test
+    void self_auth에는_action_progress가_필수이고_다른_목적에는_허용하지_않는다() {
+        assertValidationFailed(() -> service.issueChallenge("Bearer access", "dev_1",
+                BiometricChallengePurpose.SELF_AUTH, null));
+        assertValidationFailed(() -> service.issueChallenge(null, "dev_1",
+                BiometricChallengePurpose.LOGIN, "ap_1"));
+    }
+
+    @Test
     void 잘못된_알고리즘과_공개키를_거부한다() {
         assertThatThrownBy(() -> service.register("Bearer access", "dev_1",
                 new BiometricRegisterRequest("bad", "RS256"))).isInstanceOf(ApiException.class);
@@ -104,5 +129,11 @@ class BiometricServiceTest {
     private static void assertAuthFailed(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
         assertThatThrownBy(call).isInstanceOf(ApiException.class)
                 .satisfies(ex -> assertThat(((ApiException) ex).code()).isEqualTo(ErrorCode.AUTH_FAILED));
+    }
+
+
+    private static void assertValidationFailed(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+        assertThatThrownBy(call).isInstanceOf(ApiException.class)
+                .satisfies(ex -> assertThat(((ApiException) ex).code()).isEqualTo(ErrorCode.VALIDATION_ERROR));
     }
 }

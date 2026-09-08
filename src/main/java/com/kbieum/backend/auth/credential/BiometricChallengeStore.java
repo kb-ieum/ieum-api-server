@@ -24,11 +24,17 @@ public class BiometricChallengeStore {
     }
 
     public IssuedChallenge issue(String userId, String deviceId, BiometricChallengePurpose purpose) {
+        return issue(userId, deviceId, purpose, null);
+    }
+
+    public IssuedChallenge issue(String userId, String deviceId, BiometricChallengePurpose purpose,
+                                 String actionProgressId) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String challengeId = "ch_" + UUID.randomUUID().toString().replace("-", "");
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        entries.put(challengeId, new Entry(userId, deviceId, purpose, bytes, clock.instant().plus(ttl)));
+        entries.put(challengeId, new Entry(userId, deviceId, purpose, actionProgressId,
+                bytes, clock.instant().plus(ttl)));
         return new IssuedChallenge(challengeId, challenge, ttl);
     }
 
@@ -41,5 +47,6 @@ public class BiometricChallengeStore {
 
     public record IssuedChallenge(String challengeId, String challenge, Duration expiresIn) {}
     public record Entry(String userId, String deviceId, BiometricChallengePurpose purpose,
+                        String actionProgressId,
                         byte[] bytes, Instant expiresAt) {}
 }

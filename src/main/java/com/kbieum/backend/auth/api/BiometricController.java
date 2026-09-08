@@ -35,7 +35,8 @@ public class BiometricController {
             @RequestHeader(value="X-Device-Id", required=false) String deviceId,
             @RequestBody(required=false) BiometricChallengeRequest request) {
         return BiometricChallengeResponse.from(service.issueChallenge(
-                authorization, deviceId, request == null ? null : request.purpose()));
+                authorization, deviceId, request == null ? null : request.purpose(),
+                request == null ? null : request.actionProgressId()));
     }
 
     @PostMapping("/login/biometric")
