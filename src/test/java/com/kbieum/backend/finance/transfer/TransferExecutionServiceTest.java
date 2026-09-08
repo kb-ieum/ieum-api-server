@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
 
 class TransferExecutionServiceTest {
@@ -30,6 +31,11 @@ class TransferExecutionServiceTest {
     private final TransferPreparationService.PreparedTransfer prepared =
             new TransferPreparationService.PreparedTransfer("ac_1", "국민은행", "123456789012",
                     "홍○○", new BigDecimal("50000"), null);
+
+    @BeforeEach
+    void keepSavedEntityManagedInRepositoryDouble() {
+        when(transactions.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
     @Test
     void pending을_먼저_저장하고_성공결과와_잔액을_반영한다() {
