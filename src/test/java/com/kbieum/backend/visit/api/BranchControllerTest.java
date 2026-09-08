@@ -9,6 +9,7 @@ import com.kbieum.backend.visit.organization.BranchSearchContextStore;
 import com.kbieum.backend.visit.organization.OrganizationBranch;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
 import com.kbieum.backend.contract.port.AccountAccessAuthPort;
+import com.kbieum.backend.contract.port.HomeLocationPort;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -29,6 +30,9 @@ class BranchControllerTest {
 
     @Mock
     private AccountAccessAuthPort accountAccessAuthPort;
+
+    @Mock
+    private HomeLocationPort homeLocationPort;
 
     @InjectMocks
     private BranchController branchController;
@@ -78,8 +82,51 @@ class BranchControllerTest {
 
     @Test
     void 좌표범위를_벗어나면_검증오류다() {
+        when(accountAccessAuthPort.authenticate("access-token", "device_1")).thenReturn("user_1");
+
         assertThatThrownBy(() -> branchController.getBranches(
                 "Bearer access-token", "device_1", 91.0, 129.40, LocalDate.of(2026, 9, 15)))
                 .isInstanceOf(com.kbieum.backend.contract.error.ApiException.class);
+    }
+
+    @Test
+    void 기기좌표를_생략하면_거주지좌표로_지점목록을_조회한다() {
+        LocalDate date = LocalDate.of(2026, 9, 15);
+        OrganizationBranch branch = new OrganizationBranch(
+                "org_1", "울진지점", "울진 주소", 36.99, 129.40, true);
+        var branches = List.of(new OrganizationService.BranchDistance(branch, 820));
+        when(accountAccessAuthPort.authenticate("access-token", "device_1")).thenReturn("user_1");
+        when(homeLocationPort.findHome("user_1"))
+                .thenReturn(java.util.Optional.of(new HomeLocationPort.HomeLocation(36.98, 129.39)));
+        when(organizationService.findBranches(36.98, 129.39, date)).thenReturn(branches);
+
+        BranchListResponse response = branchController.getBranches(
+                "Bearer access-token", "device_1", null, null, date);
+
+        assertThat(response.distanceOrigin()).isEqualTo("home");
+        assertThat(response.branches()).hasSize(1);
+        org.mockito.Mockito.verify(branchSearchContextStore)
+                .remember("user_1", 36.98, 129.39, branches);
+    }
+
+    @Test
+    void 기기좌표는_두_값을_함께_보내야한다() {
+        when(accountAccessAuthPort.authenticate("access-token", "device_1")).thenReturn("user_1");
+
+        assertThatThrownBy(() -> branchController.getBranches(
+                "Bearer access-token", "device_1", 36.99, null, LocalDate.of(2026, 9, 15)))
+                .isInstanceOf(com.kbieum.backend.contract.error.ApiException.class)
+                .hasMessageContaining("함께");
+    }
+
+    @Test
+    void 기기좌표와_거주지좌표가_모두_없으면_조회할수없다() {
+        when(accountAccessAuthPort.authenticate("access-token", "device_1")).thenReturn("user_1");
+        when(homeLocationPort.findHome("user_1")).thenReturn(java.util.Optional.empty());
+
+        assertThatThrownBy(() -> branchController.getBranches(
+                "Bearer access-token", "device_1", null, null, LocalDate.of(2026, 9, 15)))
+                .isInstanceOf(com.kbieum.backend.contract.error.ApiException.class)
+                .hasMessageContaining("거주지 좌표");
     }
 }

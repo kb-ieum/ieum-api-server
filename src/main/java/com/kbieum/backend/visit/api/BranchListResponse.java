@@ -8,8 +8,8 @@ public record BranchListResponse(
         List<BranchItem> branches,
         @JsonProperty("distance_origin") String distanceOrigin
 ) {
-    public static BranchListResponse from(List<BranchDistance> branches) {
-        return new BranchListResponse(branches.stream().map(BranchItem::from).toList(), "device");
+    public static BranchListResponse from(List<BranchDistance> branches, String distanceOrigin) {
+        return new BranchListResponse(branches.stream().map(BranchItem::from).toList(), distanceOrigin);
     }
 
     public record BranchItem(
