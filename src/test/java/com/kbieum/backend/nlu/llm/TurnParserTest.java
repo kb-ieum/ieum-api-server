@@ -106,6 +106,38 @@ class TurnParserTest {
         assertThat(result.residualText()).isEqualTo("딸한테 오만원 보내줘");
     }
 
+    @Test
+    void 한_후보의_slots_json이_깨져도_그_후보만_버리고_나머지는_보존한다() {
+        stubChatClient("""
+                {
+                  "is_answer_to_question": null,
+                  "task_candidates": [
+                    {"task_type_id": "FR-S-FIN-04",
+                     "slots": "이건 JSON이 아니다",
+                     "confidence": 0.9,
+                     "mention_order": 1},
+                    {"task_type_id": "FR-S-LIFE-01",
+                     "slots": "{\\"title\\":\\"병원\\"}",
+                     "confidence": 0.8,
+                     "mention_order": 2}
+                  ],
+                  "residual_text": "",
+                  "safety_category": "crisis",
+                  "empathy_line": null
+                }
+                """);
+        when(catalogRepository.findEntryActionCatalog()).thenReturn(List.of());
+        TurnParser parser = new TurnParser(chatClientBuilder, catalogRepository, properties());
+
+        TurnParseResult result = parser.parse(request("발화"));
+
+        // ★ slots 파싱이 깨진 후보는 조용히 드롭되지만, safety_category(crisis)는
+        //   턴 전체 잡담 폴백에 묻히지 않고 그대로 보존돼야 한다.
+        assertThat(result.safetyCategory()).isEqualTo(TurnParseResult.SafetyCategory.CRISIS);
+        assertThat(result.taskCandidates()).hasSize(1);
+        assertThat(result.taskCandidates().getFirst().taskTypeId()).isEqualTo("FR-S-LIFE-01");
+    }
+
     private void stubChatClient(String responseJson) {
         when(chatClientBuilder.build()).thenReturn(chatClient);
         when(chatClient.prompt()).thenReturn(requestSpec);
