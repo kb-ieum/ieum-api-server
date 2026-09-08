@@ -7,6 +7,7 @@ import com.kbieum.backend.contract.envelope.Envelope;
 import com.kbieum.backend.contract.envelope.NextDirective;
 import com.kbieum.backend.contract.envelope.TurnContext;
 import com.kbieum.backend.contract.error.ApiException;
+import com.kbieum.backend.contract.value.ActionProgressId;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
 import com.kbieum.backend.conversation.message.MessageStatus;
 import com.kbieum.backend.conversation.session.Session;
@@ -47,39 +48,34 @@ import java.util.stream.Collectors;
  * 실제 대화 파이프라인 배선 — docs/backend/04-conversation-pipeline.md 1절.
  * 이슈 #28(대화 파이프라인 배선)이 {@code ConversationMockService}(이슈 #1의 고정 응답
  * 목)를 대체한다. 이슈 #37이 이슈 #3에서 만들어둔 {@code conversation/message} 부품
- * (세션·메시지 영속, 이력 조회)을 이 배선에 마저 연결했다.
+ * (세션·메시지 영속, 이력 조회)을 이 배선에 마저 연결했고, 이슈 #50이 진행중 업무의
+ * {@code action_progress_id} 재조회와 턴 실패 시 assistant 메시지 영속을 채웠다.
  *
  * <p>흐름: 후처리({@code nlu/postprocess}) → LLM 턴 파싱({@code nlu/llm}) → 큐 판단·승격
  * ({@code conversation/turn.TaskQueueOrchestrator}) → 진입 action 디스패치
  * ({@code conversation/turn.ActionDispatcher}) → 응답 조립({@code conversation/turn.ResponseAssembler})
  * → TTS({@code conversation/tts}) → 대화 이력 영속({@code conversation/message}).
  *
- * <p>★ 이번 이슈에서 뺀 것 — 사용자와 합의:
+ * <p>★ 아직 뺀 것 — 사용자와 합의:
  * <ul>
- *   <li><b>CHN-01/02/03 채널판정</b>(문서 1절 ③) — 대면 전환을 언제 제안할지 정하는
- *       스코어링 로직 자체가 아직 없다. 별도 이슈로 미룬다.</li>
+ *   <li><b>CHN-01/02/03 채널판정</b>(문서 1절 ③) — 판정 로직 자체(channel/rule)는 이미
+ *       있지만, 입력값(정적 프로필 점수 등)이 다른 레인 테이블에 있어 A가 직접 조회할 수
+ *       없다(R5). {@code contract/port} 신설이 먼저 필요해 별도 이슈로 미룬다.</li>
  *   <li><b>잡담 응답 생성</b> — 문서 8절에 "🔲 잡담 응답의 길이 상한"으로 명시된 대로
  *       잡담 답변 자체가 아직 미정이다. 업무 후보가 없는 정상 발화는 임시로
  *       {@link ResponseTemplates#GREETING}만 돌려준다(지어낸 문구를 새로 만들지 않기 위함).</li>
  *   <li><b>OUT_OF_SCOPE 안내 대상</b>({@link ResponseTemplates#outOfScope(String)}의
  *       {@code referral})도 어디로 안내할지 정해진 값이 없어 같은 임시 경로를 탄다.</li>
- *   <li><b>진행중 업무의 {@code action_progress_id} 재조회</b> — 이번 턴에 직접 승격·디스패치한
- *       action의 진행 상황만 {@code context}에 실린다. 이전 턴에 이미 진행중이던 업무를 이어갈
- *       때 그 {@code action_progress_id}를 다시 찾아오는 배선은 아직 없다({@link TaskQueueItem}에
- *       그 값을 보관하지 않는다 — docs/backend/03-database.md 7절 스키마를 건드리는 일이라 이
- *       이슈에서는 하지 않았다).</li>
- *   <li><b>턴 처리 실패 시 assistant 메시지 row 영속</b> — {@code buildEnvelope}이 예외를
- *       던지면(파싱 이후 알 수 없는 오류) {@link ResponseTemplates#EXECUTION_ERROR}로 안전하게
- *       응답은 하지만, 그 응답을 이력에 남기지는 않는다. 문서 1절 다이어그램의
- *       "assistant 메시지 row 생성(status=processing) → ... → status=ready" 2단계 갱신
- *       흐름 자체가 아직 없고(지금은 결과가 확정된 뒤 한 번에 row를 만든다), 그 배선까지 하려면
- *       {@code ConversationMessageService}에 상태 갱신 메서드가 새로 필요해 범위를 넘는다.</li>
+ *   <li><b>NextInterface/interface_outcome 실제 생성</b> — 계약상 {@code ActionOutcome.Status.AWAITING_GATE}가
+ *       있지만 이걸 반환하는 진짜 핸들러(PIN 검증 등, 레인 C)가 아직 없어 이 상태를 받아
+ *       {@code NextInterface}를 만드는 배선도 아직 없다.</li>
  * </ul>
  * 반대로 실제로 동작하는 것: LLM 파싱, 카탈로그 기반 큐잉·승격, action 디스패치(현재
  * 등록된 핸들러는 {@code StubSelfAuthHandler}뿐이라 다른 업무는 {@code NOT_FOUND}로 실패하는데,
  * 그 실패도 문서 7절의 "업무 실행 중 백엔드 오류" 폴백으로 안전하게 처리된다), 공감+템플릿
- * 조립, TTS, 그리고 세션·발화·응답의 {@code CONVERSATION_SESSION}/{@code CONVERSATION_MESSAGE}
- * 영속과 다음 턴을 위한 최근 대화 이력 조회.
+ * 조립, TTS, 세션·발화·응답의 {@code CONVERSATION_SESSION}/{@code CONVERSATION_MESSAGE}
+ * 영속(성공·실패 모두)과 다음 턴을 위한 최근 대화 이력 조회, 그리고 업무가 진행중인 동안
+ * 어떤 응답이 나가든 그 업무의 {@code action_progress_id}가 {@code context}에 계속 실린다.
  */
 @Slf4j
 @Service
@@ -174,8 +170,8 @@ public class ConversationService {
     }
 
     private void processTurn(Session session, String requestId, String rawText) {
+        Instant requestedAt = clock.instant();
         try {
-            Instant requestedAt = clock.instant();
             conversationMessageService.recordUserUtterance(
                     session.getSessionId(), session.getTurnSeq(), rawText, null, null, requestedAt);
 
@@ -186,11 +182,26 @@ public class ConversationService {
             turnResultRegistry.put(requestId, envelope);
         } catch (Exception e) {
             // ★ 문서 7절 "공통 원칙: 어떤 실패든 대화를 끊지 않는다" — 여기서 잡지 못한 예외까지
-            //   전부 안전한 응답으로 바꾼다. (이 경로는 이력에 남기지 않는다 — 클래스 상단 참고)
+            //   전부 안전한 응답으로 바꾼다. 이슈 #50 — 실패한 턴도 FAILED 상태로 이력에 남긴다.
             log.warn("턴 처리 중 예상치 못한 오류 — 대화는 계속한다: {}", e.toString());
-            turnResultRegistry.put(requestId, Envelope.of(ResponseTemplates.EXECUTION_ERROR));
+            Envelope fallback = Envelope.of(ResponseTemplates.EXECUTION_ERROR);
+            recordAssistantUtteranceSafely(session, requestedAt, fallback.message(), MessageStatus.FAILED);
+            turnResultRegistry.put(requestId, fallback);
         } finally {
             pendingTurns.remove(requestId);
+        }
+    }
+
+    /**
+     * 이슈 #50 — 실패 응답을 이력에 남기다가 또 실패해도(예: DB 장애) 사용자에게 나갈 응답에는
+     * 영향을 주지 않는다. {@code processTurn}의 catch 블록 안에서만 쓴다.
+     */
+    private void recordAssistantUtteranceSafely(Session session, Instant requestedAt, String content, MessageStatus status) {
+        try {
+            conversationMessageService.recordAssistantUtterance(
+                    session.getSessionId(), session.getTurnSeq(), content, status, null, requestedAt, clock.instant());
+        } catch (Exception persistFailure) {
+            log.warn("실패 응답을 이력에 남기는 것도 실패 — 무시하고 대화는 계속한다: {}", persistFailure.toString());
         }
     }
 
@@ -209,10 +220,11 @@ public class ConversationService {
 
         TurnOutcome outcome = switch (parsed.safetyCategory() == null
                 ? TurnParseResult.SafetyCategory.NORMAL : parsed.safetyCategory()) {
-            case CRISIS -> new TurnOutcome(ResponseAssembler.assemble(parsed.empathyLine(), ResponseTemplates.CRISIS), null, null);
-            case OUT_OF_SCOPE -> chitchatPlaceholder(parsed); // ★ referral 대상 미정, 클래스 상단 참고
+            case CRISIS -> new TurnOutcome(
+                    ResponseAssembler.assemble(parsed.empathyLine(), ResponseTemplates.CRISIS), null, currentContext(session));
+            case OUT_OF_SCOPE -> chitchatPlaceholder(session, parsed); // ★ referral 대상 미정, 클래스 상단 참고
             case NORMAL -> parsed.taskCandidates().isEmpty()
-                    ? chitchatPlaceholder(parsed)
+                    ? chitchatPlaceholder(session, parsed)
                     : handleTaskCandidates(session, parsed);
         };
 
@@ -220,8 +232,9 @@ public class ConversationService {
         return new Envelope(outcome.message(), audioUrl.orElse(null), outcome.next(), outcome.context());
     }
 
-    private TurnOutcome chitchatPlaceholder(TurnParseResult parsed) {
-        return new TurnOutcome(ResponseAssembler.assemble(parsed.empathyLine(), ResponseTemplates.GREETING), null, null);
+    private TurnOutcome chitchatPlaceholder(Session session, TurnParseResult parsed) {
+        return new TurnOutcome(
+                ResponseAssembler.assemble(parsed.empathyLine(), ResponseTemplates.GREETING), null, currentContext(session));
     }
 
     /** 새 후보를 큐에 넣고, 유휴 상태면 하나를 승격해 진입 action을 디스패치한다. */
@@ -244,14 +257,15 @@ public class ConversationService {
         }
 
         if (firstEnqueued == null) {
-            return chitchatPlaceholder(parsed); // ★ 후보는 있었지만 전부 카탈로그 매핑 실패
+            return chitchatPlaceholder(session, parsed); // ★ 후보는 있었지만 전부 카탈로그 매핑 실패
         }
 
         Optional<TaskQueueOrchestrator.Promotion> promotion = taskQueueOrchestrator.promoteNextIfIdle(session);
         if (promotion.isEmpty()) {
-            // ★ 이미 진행중 업무가 있음 — 5-2절 "여러 업무" 문구로 큐에 넣었음을 알린다
+            // ★ 이미 진행중 업무가 있음 — 5-2절 "여러 업무" 문구로 큐에 넣었음을 알린다. 이슈 #50 —
+            //   그 진행중 업무의 action_progress_id를 계속 context에 실어 보낸다.
             String message = ResponseAssembler.assemble(parsed.empathyLine(), ResponseTemplates.queueNextTask(firstEnqueued.label()));
-            return new TurnOutcome(message, null, null);
+            return new TurnOutcome(message, null, currentContext(session));
         }
 
         return dispatchEntryAction(session, promotion.get(), parsed.empathyLine());
@@ -290,6 +304,19 @@ public class ConversationService {
             return Optional.empty();
         }
         return session.getTaskQueue().stream().filter(item -> item.queueItemId().equals(id)).findFirst();
+    }
+
+    /**
+     * 이슈 #50 — 업무가 진행중이면 이번 턴에 그 업무를 직접 다루지 않았어도(잡담·CRISIS 등)
+     * 그 {@code action_progress_id}를 계속 {@code context}에 실어 보낸다. 업무가 실제로
+     * 끝났을 때만(→ {@link #dispatchEntryAction}의 {@code noMoreProgress}) {@code null}이
+     * 나가 앱이 화면을 닫는다 — {@code TurnContext} 계약 참고.
+     */
+    private TurnContext currentContext(Session session) {
+        return inProgressQueueItem(session)
+                .map(TaskQueueItem::actionProgressId)
+                .map(id -> new TurnContext(new ActionProgressId(id)))
+                .orElse(null);
     }
 
     private static String newId(String prefix) {

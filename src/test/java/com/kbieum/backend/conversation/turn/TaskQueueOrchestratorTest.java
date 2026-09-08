@@ -54,6 +54,9 @@ class TaskQueueOrchestratorTest {
         assertThat(promotion.get().queueItem().taskInstanceId()).isNotBlank();
         assertThat(promotion.get().actionId()).isEqualTo(ActionId.FIN_04_TRANSFER);
         assertThat(promotion.get().actionProgressId()).isNotNull();
+        // ★ 이슈 #50 — 승격 시 만든 action_progress_id가 큐 항목에도 남아야 다음 턴에 재조회할 수 있다.
+        assertThat(promotion.get().queueItem().actionProgressId())
+                .isEqualTo(promotion.get().actionProgressId().value());
         assertThat(taskProgressPort.createInstanceCalls).isEqualTo(1);
         assertThat(session.getInProgressQueueItemId()).isEqualTo(promotion.get().queueItem().queueItemId());
     }
