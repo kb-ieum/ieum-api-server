@@ -226,7 +226,7 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 - [x] `JwtAuthenticationFilter` — JJWT 검증 + `X-Device-Id` 검증
 - [ ] JWT 필터를 Security 체인에 등록하고 서블릿 필터 중복 등록 방지
 - [ ] 전체 인증 흐름에서 Access Token·X-Device-Id·SecurityContext·공통 401 통합 검증
-- [ ] `BCryptPasswordEncoder` 빈
+- [x] `BCryptPasswordEncoder` 빈 + PIN 4자리 등록·로그인 (#49)
 - [ ] OTP 생성·보관(3분)·검증 + `ticket`(300초)
 - [ ] SOLAPI 동기 발송 + `502 UPSTREAM_ERROR` 변환 + **bypass-code 프로파일 분기**
 - [ ] Refresh rotation + `revoked_at`
