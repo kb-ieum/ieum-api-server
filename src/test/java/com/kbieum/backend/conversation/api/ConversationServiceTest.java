@@ -2,7 +2,9 @@ package com.kbieum.backend.conversation.api;
 
 import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.contract.envelope.Envelope;
+import com.kbieum.backend.contract.port.ChannelEvaluationPort;
 import com.kbieum.backend.contract.port.TaskProgressPort;
+import com.kbieum.backend.contract.value.StateId;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
 import com.kbieum.backend.conversation.message.MessageStatus;
 import com.kbieum.backend.conversation.session.Session;
@@ -76,6 +78,8 @@ class ConversationServiceTest {
     private TtsService ttsService;
     @Mock
     private ConversationMessageService conversationMessageService;
+    @Mock
+    private ChannelEvaluationPort channelEvaluationPort;
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
     private final SessionStore sessionStore = new SessionStore(Duration.ofMinutes(30), clock);
@@ -92,10 +96,12 @@ class ConversationServiceTest {
         taskQueueOrchestrator = new TaskQueueOrchestrator(taskProgressPort,
                 new com.kbieum.backend.conversation.turn.ActionProgressStore());
         service = new ConversationService(sessionStore, sttPostprocessor, turnParser, catalogRepository,
-                taskQueueOrchestrator, actionDispatcher, ttsService, turnResultRegistry, conversationMessageService, clock);
+                taskQueueOrchestrator, actionDispatcher, ttsService, turnResultRegistry, conversationMessageService,
+                channelEvaluationPort, clock);
         lenient().when(sttPostprocessor.postprocess(anyString()))
                 .thenAnswer(inv -> new PostprocessResult(inv.getArgument(0), inv.getArgument(0), List.of()));
         lenient().when(ttsService.synthesizeToUrl(anyString())).thenReturn(Optional.empty());
+        lenient().when(channelEvaluationPort.evaluate(any())).thenReturn(Optional.empty());
     }
 
     @Test
@@ -189,6 +195,55 @@ class ConversationServiceTest {
         assertThat(first.context()).isNotNull();
         // ★ 이슈 #50 — 이전에는 이 경로가 항상 context: null이라 앱이 진행중 업무 화면을 잘못 닫을 수 있었다.
         assertThat(second.context()).isEqualTo(first.context());
+    }
+
+    @Test
+    void 진행중_비대면업무의_점수가_임계값_미만이면_대면전환_제안을_내린다() {
+        Session session = sessionStore.create("dev_1");
+        when(catalogRepository.findEntryActionCatalog()).thenReturn(List.of(
+                new ActionCatalogEntry("FR-S-FIN-04", "FIN_04_TRANSFER", "FIN", "송금",
+                        List.of("수취인", "금액"), List.of())));
+        when(taskProgressPort.createInstance(any(), any(), any())).thenReturn("ti_1");
+        when(turnParser.parse(any())).thenReturn(new TurnParseResult(null,
+                List.of(new TurnParseResult.TaskCandidate("FR-S-FIN-04", Map.of("수취인", "딸"), 0.9, 1)),
+                null, TurnParseResult.SafetyCategory.NORMAL, null));
+        when(channelEvaluationPort.evaluate(any())).thenReturn(Optional.of(
+                new ChannelEvaluationPort.Evaluation(52.4, true, "송금")));
+
+        Envelope envelope = service.buildEnvelope(session, "딸한테 송금해줘");
+
+        assertThat(envelope.next().id()).isEqualTo(StateId.CHANNEL_SWITCH_SUGGESTED.value());
+        assertThat(envelope.next().data()).containsEntry("task_summary", "송금");
+        assertThat(envelope.next().data()).doesNotContainKeys("score", "reason");
+    }
+
+    @Test
+    void 계속해보기를_고르면_같은_업무에서는_다시_제안하지_않는다() {
+        Session session = sessionStore.create("dev_1");
+        when(catalogRepository.findEntryActionCatalog()).thenReturn(List.of(
+                new ActionCatalogEntry("FR-S-FIN-04", "FIN_04_TRANSFER", "FIN", "송금",
+                        List.of("수취인", "금액"), List.of())));
+        when(taskProgressPort.createInstance(any(), any(), any())).thenReturn("ti_1");
+        when(turnParser.parse(any())).thenReturn(new TurnParseResult(null,
+                List.of(new TurnParseResult.TaskCandidate("FR-S-FIN-04", Map.of(), 0.9, 1)),
+                null, TurnParseResult.SafetyCategory.NORMAL, null));
+        when(channelEvaluationPort.evaluate(any())).thenAnswer(invocation -> {
+            ChannelEvaluationPort.Request request = invocation.getArgument(0);
+            return Optional.of(new ChannelEvaluationPort.Evaluation(
+                    52.4, !request.continueRemotely(), "송금"));
+        });
+
+        Envelope suggestion = service.buildEnvelope(session, "송금해줘");
+        Envelope declined = service.buildEnvelope(session, "continue");
+        Envelope following = service.buildEnvelope(session, "계속 진행할게");
+
+        assertThat(suggestion.next().id()).isEqualTo(StateId.CHANNEL_SWITCH_SUGGESTED.value());
+        assertThat(declined.message()).isEqualTo(ResponseTemplates.CHANNEL_SWITCH_DECLINE);
+        assertThat(following.next()).isNull();
+        ArgumentCaptor<ChannelEvaluationPort.Request> captor =
+                ArgumentCaptor.forClass(ChannelEvaluationPort.Request.class);
+        verify(channelEvaluationPort, org.mockito.Mockito.atLeast(2)).evaluate(captor.capture());
+        assertThat(captor.getAllValues().getLast().continueRemotely()).isTrue();
     }
 
     @Test

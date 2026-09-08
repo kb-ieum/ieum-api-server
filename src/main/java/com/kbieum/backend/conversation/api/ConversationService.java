@@ -7,12 +7,17 @@ import com.kbieum.backend.contract.envelope.Envelope;
 import com.kbieum.backend.contract.envelope.NextDirective;
 import com.kbieum.backend.contract.envelope.TurnContext;
 import com.kbieum.backend.contract.error.ApiException;
+import com.kbieum.backend.contract.port.ChannelEvaluationPort;
 import com.kbieum.backend.contract.value.ActionProgressId;
+import com.kbieum.backend.contract.value.StateId;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
 import com.kbieum.backend.conversation.message.MessageStatus;
 import com.kbieum.backend.conversation.session.Session;
 import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.conversation.session.TaskQueueItem;
+import com.kbieum.backend.conversation.session.LastSystemQuestion;
+import com.kbieum.backend.conversation.session.QuestionType;
+import com.kbieum.backend.conversation.session.ExpectedAnswerShape;
 import com.kbieum.backend.conversation.turn.ActionDispatcher;
 import com.kbieum.backend.conversation.turn.ResponseAssembler;
 import com.kbieum.backend.conversation.turn.ResponseTemplates;
@@ -58,9 +63,6 @@ import java.util.stream.Collectors;
  *
  * <p>★ 아직 뺀 것 — 사용자와 합의:
  * <ul>
- *   <li><b>CHN-01/02/03 채널판정</b>(문서 1절 ③) — 판정 로직 자체(channel/rule)는 이미
- *       있지만, 입력값(정적 프로필 점수 등)이 다른 레인 테이블에 있어 A가 직접 조회할 수
- *       없다(R5). {@code contract/port} 신설이 먼저 필요해 별도 이슈로 미룬다.</li>
  *   <li><b>잡담 응답 생성</b> — 문서 8절에 "🔲 잡담 응답의 길이 상한"으로 명시된 대로
  *       잡담 답변 자체가 아직 미정이다. 업무 후보가 없는 정상 발화는 임시로
  *       {@link ResponseTemplates#GREETING}만 돌려준다(지어낸 문구를 새로 만들지 않기 위함).</li>
@@ -73,7 +75,8 @@ import java.util.stream.Collectors;
  * 반대로 실제로 동작하는 것: LLM 파싱, 카탈로그 기반 큐잉·승격, action 디스패치(현재
  * 등록된 핸들러는 {@code StubSelfAuthHandler}뿐이라 다른 업무는 {@code NOT_FOUND}로 실패하는데,
  * 그 실패도 문서 7절의 "업무 실행 중 백엔드 오류" 폴백으로 안전하게 처리된다), 공감+템플릿
- * 조립, TTS, 세션·발화·응답의 {@code CONVERSATION_SESSION}/{@code CONVERSATION_MESSAGE}
+ * 조립, CHN-01/02 채널 판정 포트 호출, TTS, 세션·발화·응답의
+ * {@code CONVERSATION_SESSION}/{@code CONVERSATION_MESSAGE}
  * 영속(성공·실패 모두)과 다음 턴을 위한 최근 대화 이력 조회, 그리고 업무가 진행중인 동안
  * 어떤 응답이 나가든 그 업무의 {@code action_progress_id}가 {@code context}에 계속 실린다.
  */
@@ -90,6 +93,7 @@ public class ConversationService {
     private final TtsService ttsService;
     private final TurnResultRegistry turnResultRegistry;
     private final ConversationMessageService conversationMessageService;
+    private final ChannelEvaluationPort channelEvaluationPort;
     private final Clock clock;
 
     private final Map<String, String> sessionIdByDevice = new ConcurrentHashMap<>();
@@ -106,7 +110,7 @@ public class ConversationService {
                                 ActionCatalogRepository catalogRepository, TaskQueueOrchestrator taskQueueOrchestrator,
                                 ActionDispatcher actionDispatcher, TtsService ttsService,
                                 TurnResultRegistry turnResultRegistry, ConversationMessageService conversationMessageService,
-                                Clock clock) {
+                                ChannelEvaluationPort channelEvaluationPort, Clock clock) {
         this.sessionStore = sessionStore;
         this.sttPostprocessor = sttPostprocessor;
         this.turnParser = turnParser;
@@ -116,6 +120,7 @@ public class ConversationService {
         this.ttsService = ttsService;
         this.turnResultRegistry = turnResultRegistry;
         this.conversationMessageService = conversationMessageService;
+        this.channelEvaluationPort = channelEvaluationPort;
         this.clock = clock;
     }
 
@@ -130,6 +135,9 @@ public class ConversationService {
         String requestId = newId("rq");
         pendingTurns.put(requestId, session);
         log.debug("발화 접수: device={} session={} requestId={}", deviceId, session.getSessionId(), requestId);
+        int retryCount = request.sttMeta() == null || request.sttMeta().retryCount() == null
+                ? 0 : Math.max(0, request.sttMeta().retryCount());
+        session.setRealtimeSignals(session.getRealtimeSignals().addRetries(retryCount));
         executor.execute(() -> processTurn(session, requestId, request.text()));
         return new MessageAcceptedResponse(session.getSessionId(), requestId, pollAfterMs);
     }
@@ -207,10 +215,20 @@ public class ConversationService {
 
     /** package-private — 비동기 경유 없이 테스트가 한 턴의 결과를 바로 확인할 수 있게 한다. */
     Envelope buildEnvelope(Session session, String rawText) {
+        if (isContinueSelection(session, rawText)) {
+            String taskInstanceId = inProgressQueueItem(session).orElseThrow().taskInstanceId();
+            session.suppressChannelSuggestion(taskInstanceId);
+            session.clearLastSystemQuestion();
+            return new Envelope(ResponseTemplates.CHANNEL_SWITCH_DECLINE, null, null, currentContext(session));
+        }
+        if (containsConfusion(rawText)) {
+            session.setRealtimeSignals(session.getRealtimeSignals().incrementConfusion());
+        }
         PostprocessResult postprocess = sttPostprocessor.postprocess(rawText);
         TurnParseResult parsed = turnParser.parse(new TurnParseRequest(
                 conversationMessageService.recentTurns(session.getSessionId(), RECENT_TURNS_LIMIT),
-                null,      // ★ Session.lastSystemQuestion을 채우는 쪽이 아직 없어 항상 null이다
+                session.getLastSystemQuestion() == null
+                        ? null : session.getLastSystemQuestion().questionTextOrIntentSummary(),
                 inProgressTaskTypeId(session),
                 inProgressFields(session),
                 LocalDate.now(clock.withZone(ZoneOffset.ofHours(9))),
@@ -227,6 +245,10 @@ public class ConversationService {
                     ? chitchatPlaceholder(session, parsed)
                     : handleTaskCandidates(session, parsed);
         };
+
+        if ((parsed.safetyCategory() == null || parsed.safetyCategory() == TurnParseResult.SafetyCategory.NORMAL)) {
+            outcome = applyChannelEvaluation(session, outcome);
+        }
 
         Optional<String> audioUrl = ttsService.synthesizeToUrl(outcome.message());
         return new Envelope(outcome.message(), audioUrl.orElse(null), outcome.next(), outcome.context());
@@ -317,6 +339,42 @@ public class ConversationService {
                 .map(TaskQueueItem::actionProgressId)
                 .map(id -> new TurnContext(new ActionProgressId(id)))
                 .orElse(null);
+    }
+
+    private TurnOutcome applyChannelEvaluation(Session session, TurnOutcome original) {
+        return inProgressQueueItem(session).flatMap(item -> {
+            var signals = session.getRealtimeSignals();
+            return channelEvaluationPort.evaluate(new ChannelEvaluationPort.Request(
+                    item.taskInstanceId(), signals.retryCount(), signals.confusionCount(), signals.helpCount(),
+                    session.isChannelSuggestionSuppressed(item.taskInstanceId())));
+        }).filter(ChannelEvaluationPort.Evaluation::suggestInPerson)
+                .map(evaluation -> {
+                    TaskQueueItem item = inProgressQueueItem(session).orElseThrow();
+                    session.setLastSystemQuestion(new LastSystemQuestion(
+                            item.taskInstanceId(), QuestionType.CONFIRM, ExpectedAnswerShape.FREE_TEXT,
+                            "지점에서 도움받을지 계속 진행할지 선택"));
+                    Map<String, Object> data = Map.of(
+                            "task_summary", evaluation.taskSummary(),
+                            "options", List.of(
+                                    Map.of("id", "go_offline", "label", "지점에서 도움받기"),
+                                    Map.of("id", "continue", "label", "계속 해보기")));
+                    return new TurnOutcome(ResponseTemplates.CHANNEL_SWITCH_SUGGEST,
+                            NextDirective.ofState(StateId.CHANNEL_SWITCH_SUGGESTED, data), currentContext(session));
+                }).orElse(original);
+    }
+
+    private boolean isContinueSelection(Session session, String rawText) {
+        LastSystemQuestion question = session.getLastSystemQuestion();
+        return question != null
+                && inProgressQueueItem(session)
+                .map(TaskQueueItem::taskInstanceId)
+                .filter(question.targetInstanceId()::equals)
+                .isPresent()
+                && ("continue".equals(rawText.trim()) || "계속 해보기".equals(rawText.trim()));
+    }
+
+    private static boolean containsConfusion(String rawText) {
+        return rawText.contains("모르겠어") || rawText.contains("이게 뭐야") || rawText.contains("잘 모르겠");
     }
 
     private static String newId(String prefix) {

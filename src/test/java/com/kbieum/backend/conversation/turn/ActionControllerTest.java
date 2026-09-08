@@ -23,6 +23,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * 이슈 #6 완료 조건 3: "SELF_AUTH 등 ActionHandler 스텁으로 전체 왕복
@@ -88,6 +89,19 @@ class ActionControllerTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> error = (Map<String, Object>) response.getBody().get("error");
         assertThat(error.get("code")).isEqualTo("AUTH_FAILED");
+    }
+
+    @Test
+    void 도움요청은_세션의_실시간_도움신호를_누적한다() {
+        var session = sessionStore.create("dev_help");
+        ActionProgressId apId = actionProgressStore.create(
+                session.getUserId(), session.getSessionId(), ActionId.FIN_04_TRANSFER);
+        when(ttsService.synthesizeToUrl(org.mockito.ArgumentMatchers.anyString()))
+                .thenReturn(java.util.Optional.empty());
+
+        controller.help(apId.value());
+
+        assertThat(session.getRealtimeSignals().helpCount()).isEqualTo(1);
     }
 
     private ActionController newController() {

@@ -4,7 +4,9 @@ import lombok.Getter;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 인메모리 세션 객체. docs/backend/03-database.md 7절 스키마.
@@ -29,6 +31,7 @@ public class Session {
     private LastSystemQuestion lastSystemQuestion;
     private ReservationDraft reservationDraft;
     private RealtimeSignals realtimeSignals;
+    private final Set<String> channelSuggestionSuppressedInstances = new HashSet<>();
 
     private Instant lastAccessedAt;
 
@@ -75,5 +78,17 @@ public class Session {
 
     public void setRealtimeSignals(RealtimeSignals signals) {
         this.realtimeSignals = signals;
+    }
+
+    public void suppressChannelSuggestion(String taskInstanceId) {
+        channelSuggestionSuppressedInstances.add(taskInstanceId);
+    }
+
+    public boolean isChannelSuggestionSuppressed(String taskInstanceId) {
+        return channelSuggestionSuppressedInstances.contains(taskInstanceId);
+    }
+
+    public void clearLastSystemQuestion() {
+        this.lastSystemQuestion = null;
     }
 }
