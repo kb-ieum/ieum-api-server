@@ -1,9 +1,11 @@
 package com.kbieum.backend.visit.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import com.kbieum.backend.visit.organization.OrganizationService;
+import com.kbieum.backend.visit.organization.OrganizationBranch;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -41,5 +43,28 @@ class BranchControllerTest {
                 new BranchSlotResponse.Slot("sl_1", "09:00", "09:30", "오전 9시", 2, true),
                 new BranchSlotResponse.Slot("sl_2", "15:30", "16:00", "오후 3시 30분", 0, false)
         );
+    }
+
+    @Test
+    void 지점목록을_API_명세의_device_거리와_가용성_표시값으로_변환한다() {
+        LocalDate date = LocalDate.of(2026, 9, 15);
+        OrganizationBranch branch = new OrganizationBranch(
+                "org_1", "울진지점", "울진 주소", 36.99, 129.40, true);
+        when(organizationService.findBranches(36.99, 129.40, date))
+                .thenReturn(List.of(new OrganizationService.BranchDistance(branch, 820)));
+
+        BranchListResponse response = branchController.getBranches(36.99, 129.40, date);
+
+        assertThat(response.distanceOrigin()).isEqualTo("device");
+        assertThat(response.branches()).containsExactly(new BranchListResponse.BranchItem(
+                "org_1", "울진지점", "울진 주소", 36.99, 129.40,
+                820, "걸어서 10분", true, "이 날 예약 가능", "평일 09:00~16:00"));
+    }
+
+    @Test
+    void 좌표범위를_벗어나면_검증오류다() {
+        assertThatThrownBy(() -> branchController.getBranches(
+                91.0, 129.40, LocalDate.of(2026, 9, 15)))
+                .isInstanceOf(com.kbieum.backend.contract.error.ApiException.class);
     }
 }

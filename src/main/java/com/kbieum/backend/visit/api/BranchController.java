@@ -21,6 +21,20 @@ public class BranchController {
 
     private final OrganizationService organizationService;
 
+    @GetMapping
+    public BranchListResponse getBranches(
+            @RequestParam Double lat,
+            @RequestParam Double lng,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+    ) {
+        if (!Double.isFinite(lat) || !Double.isFinite(lng)
+                || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+            throw new ApiException(com.kbieum.backend.contract.error.ErrorCode.VALIDATION_ERROR,
+                    "유효한 lat, lng가 필요합니다");
+        }
+        return BranchListResponse.from(organizationService.findBranches(lat, lng, date));
+    }
+
     @GetMapping("/{orgId}/slots")
     public BranchSlotResponse getSlots(
             @PathVariable String orgId,

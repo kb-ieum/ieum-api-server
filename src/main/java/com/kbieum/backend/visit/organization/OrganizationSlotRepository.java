@@ -36,4 +36,27 @@ public class OrganizationSlotRepository {
                 resultSet.getInt("available_count")
         ), orgId, date);
     }
+
+    public List<OrganizationBranch> findBranches(LocalDate date) {
+        return jdbcTemplate.query("""
+                SELECT o.org_id, o.name, p.address, p.lat, p.lng,
+                       EXISTS (
+                           SELECT 1
+                           FROM org_slot os
+                           WHERE os.org_id = o.org_id
+                             AND os.slot_date = ?
+                             AND os.available_count > 0
+                       ) AS available
+                FROM organization o
+                JOIN place p ON p.place_id = o.place_id
+                ORDER BY o.org_id
+                """, (resultSet, rowNumber) -> new OrganizationBranch(
+                resultSet.getString("org_id"),
+                resultSet.getString("name"),
+                resultSet.getString("address"),
+                resultSet.getDouble("lat"),
+                resultSet.getDouble("lng"),
+                resultSet.getBoolean("available")
+        ), date);
+    }
 }

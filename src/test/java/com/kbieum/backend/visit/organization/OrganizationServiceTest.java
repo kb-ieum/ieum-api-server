@@ -51,4 +51,22 @@ class OrganizationServiceTest {
                 .satisfies(error -> assertThat(((ApiException) error).code())
                         .isEqualTo(ErrorCode.NOT_FOUND));
     }
+
+    @Test
+    void 기기좌표에서_가까운_지점순으로_예약불가_지점도_함께_반환한다() {
+        LocalDate date = LocalDate.of(2026, 9, 15);
+        OrganizationBranch far = new OrganizationBranch(
+                "org_far", "먼 지점", "먼 주소", 37.1, 127.1, false);
+        OrganizationBranch near = new OrganizationBranch(
+                "org_near", "가까운 지점", "가까운 주소", 37.001, 127.001, true);
+        when(organizationSlotRepository.findBranches(date)).thenReturn(List.of(far, near));
+
+        List<OrganizationService.BranchDistance> result =
+                organizationService.findBranches(37.0, 127.0, date);
+
+        assertThat(result).extracting(item -> item.branch().orgId())
+                .containsExactly("org_near", "org_far");
+        assertThat(result.getFirst().branch().available()).isTrue();
+        assertThat(result.getLast().branch().available()).isFalse();
+    }
 }
