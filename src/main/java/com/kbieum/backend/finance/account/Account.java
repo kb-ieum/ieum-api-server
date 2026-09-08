@@ -49,4 +49,12 @@ public class Account {
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
+
+    public void withdraw(BigDecimal amount, Instant withdrawnAt) {
+        if (amount.signum() <= 0 || balance.compareTo(amount) < 0) {
+            throw new IllegalArgumentException("출금할 수 없는 금액입니다");
+        }
+        balance = balance.subtract(amount);
+        updatedAt = withdrawnAt;
+    }
 }
