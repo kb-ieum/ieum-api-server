@@ -1,5 +1,6 @@
 package com.kbieum.backend.conversation.api;
 
+import com.kbieum.backend.contract.port.AccountAccessAuthPort;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -27,14 +28,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class ConversationController {
 
     private final ConversationService conversationService;
+    private final AccountAccessAuthPort accessAuthPort;
 
     @PostMapping("/messages")
     public ResponseEntity<MessageAcceptedResponse> submitMessage(
+            @RequestHeader("Authorization") String authorization,
             @RequestHeader("X-Device-Id") String deviceId,
             @Valid @RequestBody MessageRequest request
     ) {
-        MessageAcceptedResponse accepted = conversationService.accept(deviceId, request);
+        String userId = accessAuthPort.authenticate(bearerToken(authorization), deviceId);
+        MessageAcceptedResponse accepted = conversationService.accept(userId, deviceId, request);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(accepted);
+    }
+
+    private static String bearerToken(String authorization) {
+        return authorization != null && authorization.startsWith("Bearer ")
+                ? authorization.substring(7).trim()
+                : "";
     }
 
     @GetMapping("/messages/{requestId}")

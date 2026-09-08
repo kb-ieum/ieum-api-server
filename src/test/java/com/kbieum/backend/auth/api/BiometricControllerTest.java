@@ -20,7 +20,7 @@ class BiometricControllerTest {
 
     @Test
     void STEP_UP_challenge를_공용_경로에서_발급한다() throws Exception {
-        when(service.issueChallenge("Bearer access", "dev_1", BiometricChallengePurpose.STEP_UP))
+        when(service.issueChallenge("Bearer access", "dev_1", BiometricChallengePurpose.STEP_UP, null))
                 .thenReturn(new BiometricChallengeStore.IssuedChallenge(
                         "ch_123", "challenge", Duration.ofSeconds(60)));
 

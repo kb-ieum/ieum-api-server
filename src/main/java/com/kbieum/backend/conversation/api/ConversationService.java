@@ -68,13 +68,8 @@ import java.util.stream.Collectors;
  *       {@link ResponseTemplates#GREETING}만 돌려준다(지어낸 문구를 새로 만들지 않기 위함).</li>
  *   <li><b>OUT_OF_SCOPE 안내 대상</b>({@link ResponseTemplates#outOfScope(String)}의
  *       {@code referral})도 어디로 안내할지 정해진 값이 없어 같은 임시 경로를 탄다.</li>
- *   <li><b>NextInterface/interface_outcome 실제 생성</b> — 계약상 {@code ActionOutcome.Status.AWAITING_GATE}가
- *       있지만 이걸 반환하는 진짜 핸들러(PIN 검증 등, 레인 C)가 아직 없어 이 상태를 받아
- *       {@code NextInterface}를 만드는 배선도 아직 없다.</li>
  * </ul>
- * 반대로 실제로 동작하는 것: LLM 파싱, 카탈로그 기반 큐잉·승격, action 디스패치(현재
- * 등록된 핸들러는 {@code StubSelfAuthHandler}뿐이라 다른 업무는 {@code NOT_FOUND}로 실패하는데,
- * 그 실패도 문서 7절의 "업무 실행 중 백엔드 오류" 폴백으로 안전하게 처리된다), 공감+템플릿
+ * 반대로 실제로 동작하는 것: LLM 파싱, 카탈로그 기반 큐잉·승격, action 디스패치, 공감+템플릿
  * 조립, CHN-01/02 채널 판정 포트 호출, TTS, 세션·발화·응답의
  * {@code CONVERSATION_SESSION}/{@code CONVERSATION_MESSAGE}
  * 영속(성공·실패 모두)과 다음 턴을 위한 최근 대화 이력 조회, 그리고 업무가 진행중인 동안
@@ -129,8 +124,8 @@ public class ConversationService {
         executor.shutdown();
     }
 
-    public MessageAcceptedResponse accept(String deviceId, MessageRequest request) {
-        Session session = resolveSession(deviceId);
+    public MessageAcceptedResponse accept(String userId, String deviceId, MessageRequest request) {
+        Session session = resolveSession(userId, deviceId);
         session.nextTurnSeq(); // ★ POST /actions/{id}/help(이슈 #30)가 "직전 턴" 번호로 쓴다
         String requestId = newId("rq");
         pendingTurns.put(requestId, session);
@@ -163,16 +158,18 @@ public class ConversationService {
      * 기억해둔 세션이 아직 살아 있으면 그대로 쓰고, 없거나 유휴 TTL을 넘겼으면 새로 만든다.
      * 새로 만든 세션은 {@code CONVERSATION_SESSION}에도 영속 기록을 남긴다(이슈 #37).
      */
-    private Session resolveSession(String deviceId) {
-        String rememberedId = sessionIdByDevice.get(deviceId);
+    private Session resolveSession(String userId, String deviceId) {
+        String sessionKey = userId + ":" + deviceId;
+        String rememberedId = sessionIdByDevice.get(sessionKey);
         if (rememberedId != null) {
             var existing = sessionStore.find(rememberedId);
-            if (existing.isPresent()) {
+            if (existing.filter(session -> session.getUserId().equals(userId)
+                    && session.getDeviceId().equals(deviceId)).isPresent()) {
                 return existing.get();
             }
         }
-        Session session = sessionStore.create(deviceId);
-        sessionIdByDevice.put(deviceId, session.getSessionId());
+        Session session = sessionStore.create(userId, deviceId);
+        sessionIdByDevice.put(sessionKey, session.getSessionId());
         conversationMessageService.startSession(session.getSessionId(), session.getUserId(), session.getStartedAt());
         return session;
     }
@@ -295,17 +292,22 @@ public class ConversationService {
 
     private TurnOutcome dispatchEntryAction(Session session, TaskQueueOrchestrator.Promotion promotion, String empathyLine) {
         try {
-            ActionRequest request = new ActionRequest(session.getUserId(), session.getSessionId(),
-                    promotion.actionProgressId(), promotion.queueItem().slots(), Map.of());
+            ActionRequest request = new ActionRequest(session.getUserId(), session.getDeviceId(), session.getSessionId(),
+                    promotion.actionProgressId(), promotion.queueItem().taskInstanceId(), promotion.progressId(),
+                    promotion.queueItem().slots(), Map.of());
             ActionOutcome outcome = actionDispatcher.dispatch(promotion.actionId(), request);
             String message = ResponseAssembler.assemble(empathyLine, outcome.message());
             boolean noMoreProgress = outcome.status() == ActionOutcome.Status.COMPLETED && outcome.next() == null;
-            TurnContext context = noMoreProgress ? null : new TurnContext(promotion.actionProgressId());
+            ActionProgressId nextProgressId = promotion.actionProgressId();
+            if (outcome.status() == ActionOutcome.Status.AWAITING_GATE && outcome.next() != null) {
+                nextProgressId = taskQueueOrchestrator.createGate(promotion.actionProgressId(),
+                        ActionId.valueOf(outcome.next().id()));
+            }
+            TurnContext context = noMoreProgress ? null : new TurnContext(nextProgressId);
             return new TurnOutcome(message, outcome.next(), context);
         } catch (ApiException e) {
-            // ★ 문서 7절 "업무 실행 중 백엔드 오류" 폴백. 지금은 StubSelfAuthHandler 외에 등록된
-            //   핸들러가 없어 실제 업무 진입은 전부 이 경로를 탄다(NOT_FOUND) — 각 레인이 진짜
-            //   핸들러를 등록하면 자연히 위 정상 경로로 바뀐다.
+            // ★ 문서 7절 "업무 실행 중 백엔드 오류" 폴백. 등록되지 않은 action이거나
+            //   도메인 핸들러가 처리 중 예외를 낸 경우에도 대화 자체는 끊지 않는다.
             log.warn("진입 action 디스패치 실패 — {}: {}", promotion.actionId(), e.getMessage());
             String message = ResponseAssembler.assemble(empathyLine, ResponseTemplates.EXECUTION_ERROR);
             return new TurnOutcome(message, null, new TurnContext(promotion.actionProgressId()));

@@ -102,6 +102,9 @@ class ConversationServiceTest {
                 .thenAnswer(inv -> new PostprocessResult(inv.getArgument(0), inv.getArgument(0), List.of()));
         lenient().when(ttsService.synthesizeToUrl(anyString())).thenReturn(Optional.empty());
         lenient().when(channelEvaluationPort.evaluate(any())).thenReturn(Optional.empty());
+        lenient().when(taskProgressPort.currentStep(anyString())).thenReturn(new TaskProgressPort.StepView(
+                "st_1", new com.kbieum.backend.contract.value.ProgressId("pg_1"), 1,
+                ActionId.FIN_04_TRANSFER, List.of(), false, 0));
     }
 
     @Test
@@ -252,7 +255,7 @@ class ConversationServiceTest {
                 TurnParseResult.SafetyCategory.NORMAL, null));
         ReflectionTestUtils.setField(service, "pollAfterMs", 500L);
 
-        MessageAcceptedResponse accepted = service.accept("dev_1", new MessageRequest("안녕", null));
+        MessageAcceptedResponse accepted = service.accept("us_1", "dev_1", new MessageRequest("안녕", null));
 
         assertThat(accepted.sessionId()).isNotBlank();
         assertThat(accepted.requestId()).isNotBlank();
@@ -269,10 +272,10 @@ class ConversationServiceTest {
         when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(), "안녕",
                 TurnParseResult.SafetyCategory.NORMAL, null));
 
-        MessageAcceptedResponse accepted = service.accept("dev_1", new MessageRequest("안녕하세요", null));
+        MessageAcceptedResponse accepted = service.accept("us_1", "dev_1", new MessageRequest("안녕하세요", null));
         awaitReady(accepted.requestId());
 
-        verify(conversationMessageService).startSession(eq(accepted.sessionId()), eq("dev_1"), any());
+        verify(conversationMessageService).startSession(eq(accepted.sessionId()), eq("us_1"), any());
         verify(conversationMessageService).recordUserUtterance(
                 eq(accepted.sessionId()), eq(1), eq("안녕하세요"), eq(null), eq(null), any());
         verify(conversationMessageService).recordAssistantUtterance(
@@ -283,7 +286,7 @@ class ConversationServiceTest {
     void 턴_처리_중_예외가_나도_안전한_응답과_함께_FAILED_상태로_이력에_남는다() throws InterruptedException {
         when(turnParser.parse(any())).thenThrow(new RuntimeException("LLM 연동 장애 시뮬레이션"));
 
-        MessageAcceptedResponse accepted = service.accept("dev_1", new MessageRequest("송금해줘", null));
+        MessageAcceptedResponse accepted = service.accept("us_1", "dev_1", new MessageRequest("송금해줘", null));
         TurnPollResponse result = awaitReady(accepted.requestId());
 
         assertThat(result.status()).isEqualTo(TurnPollResponse.Status.READY);

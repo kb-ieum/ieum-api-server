@@ -54,9 +54,22 @@ public class BiometricService {
     @Transactional(readOnly = true)
     public BiometricChallengeStore.IssuedChallenge issueChallenge(
             String authorization, String deviceId, BiometricChallengePurpose purpose) {
+        return issueChallenge(authorization, deviceId, purpose, null);
+    }
+
+    @Transactional(readOnly = true)
+    public BiometricChallengeStore.IssuedChallenge issueChallenge(
+            String authorization, String deviceId, BiometricChallengePurpose purpose,
+            String actionProgressId) {
         requireDevice(deviceId);
         if (purpose == null)
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "purpose가 필요합니다");
+        if (purpose == BiometricChallengePurpose.SELF_AUTH && blank(actionProgressId))
+            throw new ApiException(ErrorCode.VALIDATION_ERROR,
+                    "SELF_AUTH에는 action_progress_id가 필요합니다");
+        if (purpose != BiometricChallengePurpose.SELF_AUTH && !blank(actionProgressId))
+            throw new ApiException(ErrorCode.VALIDATION_ERROR,
+                    "action_progress_id는 SELF_AUTH에만 사용할 수 있습니다");
         Device device;
         if (purpose == BiometricChallengePurpose.LOGIN) {
             device = deviceRepository.findById(deviceId.trim())
@@ -69,7 +82,7 @@ public class BiometricService {
         credentialRepository.findByUserIdAndDeviceIdAndCredentialType(
                 device.getUserId(), device.getDeviceId(), CredentialType.BIOMETRIC)
                 .orElseThrow(() -> new ApiException(ErrorCode.AUTH_FAILED, "등록된 생체 인증 정보가 없습니다"));
-        return challengeStore.issue(device.getUserId(), device.getDeviceId(), purpose);
+        return challengeStore.issue(device.getUserId(), device.getDeviceId(), purpose, actionProgressId);
     }
 
     @Transactional

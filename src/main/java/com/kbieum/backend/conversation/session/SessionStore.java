@@ -51,8 +51,13 @@ public class SessionStore {
 
     /** 새 세션을 만들어 저장한다. */
     public Session create(String userId) {
+        return create(userId, userId);
+    }
+
+    /** 인증된 사용자와 요청 기기를 함께 보존하는 대화 세션을 만든다. */
+    public Session create(String userId, String deviceId) {
         Instant now = clock.instant();
-        Session session = new Session("cs_" + newLocalId(), userId, now, (int) ttl.toMinutes());
+        Session session = new Session("cs_" + newLocalId(), userId, deviceId, now, (int) ttl.toMinutes());
         sessions.put(session.getSessionId(), session);
         log.debug("세션 생성: sessionId={} userId={}", session.getSessionId(), userId);
         return session;

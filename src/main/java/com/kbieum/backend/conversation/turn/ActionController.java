@@ -8,7 +8,9 @@ import com.kbieum.backend.contract.envelope.TurnContext;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.contract.port.TurnResumePort;
+import com.kbieum.backend.contract.port.AccountAccessAuthPort;
 import com.kbieum.backend.contract.value.ActionProgressId;
+import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
 import com.kbieum.backend.conversation.session.Session;
 import com.kbieum.backend.conversation.session.SessionStore;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Clock;
@@ -51,6 +54,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/v1/actions")
 @RequiredArgsConstructor
 public class ActionController {
+    private static final String COMPLETED_GATE = "_completed_gate";
 
     private final ActionProgressStore actionProgressStore;
     private final ActionDispatcher actionDispatcher;
@@ -61,6 +65,7 @@ public class ActionController {
     private final TtsService ttsService;
     private final TurnResultRegistry turnResultRegistry;
     private final Clock clock;
+    private final AccountAccessAuthPort accessAuthPort;
 
     @Value("${app.session.poll-after-ms}")
     private long pollAfterMs;
@@ -68,27 +73,62 @@ public class ActionController {
     @PostMapping("/{actionProgressId}/complete")
     public ResponseEntity<ActionAcceptedResponse> complete(
             @PathVariable String actionProgressId,
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestHeader(value = "X-Device-Id", required = false) String deviceId,
             @RequestBody(required = false) Map<String, Object> transientFields
     ) {
         ActionProgressId id = new ActionProgressId(actionProgressId);
         ActionProgressStore.Entry entry = findEntry(id);
+        String userId = accessAuthPort.authenticate(bearerToken(authorization), deviceId);
+        if (!entry.userId().equals(userId) || !entry.deviceId().equals(deviceId)) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "action_progress를 찾을 수 없음: " + id.value());
+        }
+        if (entry.completed().get()) {
+            throw new ApiException(ErrorCode.ACTION_ALREADY_COMPLETED,
+                    "이미 완료된 action입니다: " + actionProgressId);
+        }
 
         ActionRequest request = new ActionRequest(
-                entry.userId(), entry.sessionId(), id, entry.fields(),
+                entry.userId(), entry.deviceId(), entry.sessionId(), id,
+                entry.taskInstanceId(), entry.progressId(), entry.fields(),
                 transientFields == null ? Map.of() : transientFields
         );
 
         ActionOutcome outcome = actionDispatcher.dispatch(entry.actionId(), request);
 
+        ActionProgressId responseProgressId = id;
+        if (outcome.status() == ActionOutcome.Status.AWAITING_GATE && outcome.next() != null) {
+            ActionId gate = ActionId.valueOf(outcome.next().id());
+            responseProgressId = actionProgressStore.create(entry.userId(), entry.deviceId(), entry.sessionId(),
+                    gate, Map.of(), entry.taskInstanceId(), entry.progressId(), id);
+        } else if (outcome.status() == ActionOutcome.Status.COMPLETED
+                && entry.parentActionProgressId() != null) {
+            actionProgressStore.markCompleted(id);
+            ActionProgressStore.Entry parent = findEntry(entry.parentActionProgressId());
+            ActionRequest resumed = new ActionRequest(parent.userId(), parent.deviceId(), parent.sessionId(),
+                    entry.parentActionProgressId(), parent.taskInstanceId(), parent.progressId(), parent.fields(),
+                    Map.of(COMPLETED_GATE, entry.actionId().value()));
+            outcome = actionDispatcher.dispatch(parent.actionId(), resumed);
+            responseProgressId = entry.parentActionProgressId();
+        }
+
         if (outcome.status() == ActionOutcome.Status.AWAITING_INPUT) {
             throw new ApiException(ErrorCode.FIELDS_INCOMPLETE, "필수 필드가 덜 찼습니다", outcome.missingFields());
         }
         if (outcome.status() == ActionOutcome.Status.COMPLETED) {
-            actionProgressStore.markCompleted(id); // ★ 재제출 시 409 판정에 쓴다(PATCH .../fields·문서 3절)
+            actionProgressStore.markCompleted(responseProgressId); // ★ 재제출 시 409 판정
         }
 
-        String requestId = turnResumePort.resume(entry.sessionId(), id, outcome);
+        String requestId = turnResumePort.resume(entry.sessionId(), responseProgressId, outcome);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(new ActionAcceptedResponse(requestId, pollAfterMs));
+    }
+
+    private static String bearerToken(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")
+                || authorization.substring(7).trim().isEmpty()) {
+            throw new ApiException(ErrorCode.SESSION_EXPIRED, "Bearer Access Token이 필요합니다");
+        }
+        return authorization.substring(7).trim();
     }
 
     /** 현재 action 상태 조회 — 앱 재시작·화면 재진입 시 프리필 복원용. */
