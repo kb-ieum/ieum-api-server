@@ -8,10 +8,17 @@ import com.kbieum.backend.finance.account.Account;
 import com.kbieum.backend.finance.account.AccountConsent;
 import com.kbieum.backend.finance.account.AccountConsentRepository;
 import com.kbieum.backend.finance.account.AccountRepository;
+import com.kbieum.backend.finance.account.Card;
+import com.kbieum.backend.finance.account.CardRepository;
+import com.kbieum.backend.finance.account.CardTransaction;
+import com.kbieum.backend.finance.account.CardTransactionRepository;
 import com.kbieum.backend.finance.account.ConsentStatus;
 import com.kbieum.backend.finance.account.ConsentType;
+import com.kbieum.backend.finance.account.InsurancePolicy;
+import com.kbieum.backend.finance.account.InsurancePolicyRepository;
 import com.kbieum.backend.finance.transfer.FinancialTransaction;
 import com.kbieum.backend.finance.transfer.FinancialTransactionRepository;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -30,6 +37,9 @@ public class FinanceInquiryService {
     private final AccountRepository accountRepository;
     private final AccountConsentRepository consentRepository;
     private final FinancialTransactionRepository transactionRepository;
+    private final CardRepository cardRepository;
+    private final CardTransactionRepository cardTransactionRepository;
+    private final InsurancePolicyRepository insurancePolicyRepository;
     private final AccountAccessAuthPort accessAuthPort;
     private final AuthGatePort authGatePort;
     private final FinanceInquiryProperties properties;
@@ -59,6 +69,34 @@ public class FinanceInquiryService {
         return transactionRepository
                 .findAllByAccountIdAndTransactedAtGreaterThanEqualAndTransactedAtLessThanOrderByTransactedAtDesc(
                         account.getAccountId(), range.fromInclusive(), range.toExclusive());
+    }
+
+    @Transactional(readOnly = true)
+    public List<CardInquiryResult> findCards(String authorization, String deviceId) {
+        String userId = authenticateAndRequireFresh(authorization, deviceId);
+        LocalDate month = LocalDate.now(clock.withZone(SEOUL)).withDayOfMonth(1);
+        Instant from = month.atStartOfDay(SEOUL).toInstant();
+        Instant to = month.plusMonths(1).atStartOfDay(SEOUL).toInstant();
+        return cardRepository.findAllByUserIdOrderByCreatedAt(userId).stream()
+                .map(card -> new CardInquiryResult(card,
+                        cardTransactionRepository.sumAmountByCardIdAndApprovedAtRange(
+                                card.getCardId(), from, to)))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CardTransaction> findCardTransactions(String authorization, String deviceId,
+                                                      String cardId) {
+        String userId = authenticateAndRequireFresh(authorization, deviceId);
+        Card card = cardRepository.findByCardIdAndUserId(cardId, userId)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "카드를 찾을 수 없습니다"));
+        return cardTransactionRepository.findAllByCardIdOrderByApprovedAtDesc(card.getCardId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<InsurancePolicy> findInsurances(String authorization, String deviceId) {
+        String userId = authenticateAndRequireFresh(authorization, deviceId);
+        return insurancePolicyRepository.findAllByUserIdOrderByCreatedAt(userId);
     }
 
     private String authenticateAndRequireFresh(String authorization, String deviceId) {
@@ -103,5 +141,6 @@ public class FinanceInquiryService {
     }
 
     public record AccountInquiryResult(List<Account> accounts, boolean transferEnabled) {}
+    public record CardInquiryResult(Card card, BigDecimal thisMonthAmount) {}
     private record DateRange(Instant fromInclusive, Instant toExclusive) {}
 }
