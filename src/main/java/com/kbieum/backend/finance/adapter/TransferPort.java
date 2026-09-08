@@ -7,6 +7,7 @@ import java.util.Optional;
 public interface TransferPort {
     Optional<ResolvedRecipient> resolveRecipient(String bankCode, String accountNumber);
     TransferResult transfer(TransferCommand command);
+    TransferResult findResult(ProgressId idempotencyKey, String providerTransactionId);
 
     record TransferCommand(
             ProgressId idempotencyKey,

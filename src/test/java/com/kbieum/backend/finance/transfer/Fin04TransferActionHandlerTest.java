@@ -26,8 +26,9 @@ class Fin04TransferActionHandlerTest {
     private final TransferExecutionService execution = mock(TransferExecutionService.class);
     private final PreparedTransferStore store = new PreparedTransferStore();
     private final TaskProgressPort progress = mock(TaskProgressPort.class);
+    private final UnknownTransferScheduler unknownScheduler = mock(UnknownTransferScheduler.class);
     private final Fin04TransferActionHandler handler = new Fin04TransferActionHandler(
-            accounts, preparation, execution, store, progress);
+            accounts, preparation, execution, store, progress, unknownScheduler);
 
     @Test
     void 사전검증후_SELF_AUTH를_요구하고_인증후_송금을_실행한다() {
@@ -48,7 +49,7 @@ class Fin04TransferActionHandlerTest {
 
         FinancialTransaction transaction = new FinancialTransaction("tx_1", "ac_1", "ti_1", "pg_1",
                 new BigDecimal("50000"), "홍○○", null, Instant.EPOCH);
-        transaction.complete(new BigDecimal("270000"), Instant.EPOCH);
+        transaction.complete("provider_1", new BigDecimal("270000"), Instant.EPOCH);
         when(execution.execute(any(), any(), any()))
                 .thenReturn(new TransferExecutionService.ExecutionResult(transaction, null, false));
 
@@ -58,6 +59,24 @@ class Fin04TransferActionHandlerTest {
         assertThat(completed.status()).isEqualTo(ActionOutcome.Status.COMPLETED);
         verify(execution).execute(new ProgressId("pg_1"), "ti_1", prepared);
         verify(progress).completeStep(new ProgressId("pg_1"));
+    }
+
+    @Test
+    void 송금결과가_unknown이면_후속조회만_예약한다() {
+        var prepared = new TransferPreparationService.PreparedTransfer(
+                "ac_1", "국민은행", "123456789012", "홍○○", new BigDecimal("50000"), null);
+        store.put(new ActionProgressId("ap_1"), prepared);
+        FinancialTransaction transaction = new FinancialTransaction("tx_1", "ac_1", "ti_1", "pg_1",
+                new BigDecimal("50000"), "홍○○", null, Instant.EPOCH);
+        transaction.markUnknown(Instant.EPOCH, Instant.EPOCH.plusSeconds(5));
+        when(execution.execute(any(), any(), any()))
+                .thenReturn(new TransferExecutionService.ExecutionResult(transaction, null, false));
+
+        ActionOutcome outcome = handler.complete(request(Map.of(
+                Fin04TransferActionHandler.COMPLETED_GATE, ActionId.SELF_AUTH.value())));
+
+        assertThat(outcome.status()).isEqualTo(ActionOutcome.Status.COMPLETED);
+        verify(unknownScheduler).schedule(transaction);
     }
 
     private static ActionRequest request(Map<String, Object> transientFields) {
