@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 
 /**
- * {@code POST /conversations/messages} 요청 본문. {@code docs/04-endpoints.md} 3절과 1:1.
+ * {@code POST /conversations/messages} 요청 본문. {@code ieum-spec/shared/04-endpoints.md} 3절과 1:1.
  */
 public record MessageRequest(
 

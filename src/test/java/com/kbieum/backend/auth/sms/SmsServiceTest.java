@@ -19,7 +19,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * docs/04-endpoints.md 1-1절 왕복 전체(발급→검증→ticket) + docs/backend/05-auth.md 6-2절
+ * ieum-spec/shared/04-endpoints.md 1-1절 왕복 전체(발급→검증→ticket) + docs/backend/05-auth.md 6-2절
  * bypass-code 경로를 검증한다.
  */
 class SmsServiceTest {

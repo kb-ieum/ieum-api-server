@@ -1,11 +1,19 @@
 # 이슈 32 SMS 인증번호 발급·검증 구현 메모
 
+> **이 문서는 작업 기록이다 — 명세가 아니다.** 여기서 확정된 명세는 옮겼다:
+> - 전화번호 형식·재발송 에러 코드·SOLAPI 실패 구분·`X-Device-Id`
+>   → `ieum-spec/shared/04-endpoints.md` 1-1절 (**와이어 계약이라 앱도 본다**)
+> - 서버 내부 판단(인메모리 저장·SDK 타임아웃 우회·bypass-code 동작·전역 advice 부재)
+>   → `backend/05-auth.md` 10-2절
+>
+> 아래는 그날 무엇을 왜 그렇게 했는지의 기록으로 남긴다.
+
 이 문서는 팀 명세를 대체하지 않는다. 2026-09-07 작업에서 SMS 인증번호(OTP)
 발급·검증의 세부 조건을 확정한 결과와, 명세에 명시되지 않아 직접 판단한 지점을 기록한다.
 
 ## 구현 범위
 
-- `POST /auth/sms/send`, `POST /auth/sms/verify` (docs/04-endpoints.md 1-1절).
+- `POST /auth/sms/send`, `POST /auth/sms/verify` (ieum-spec/shared/04-endpoints.md 1-1절).
 - OTP 생성·3분 보관·검증은 서버가 하고 SOLAPI(`net.nurigo:sdk`)는 발송만 한다.
 - `app.sms.bypass-code`(local·demo 프로파일)로 실제 발송 없이 고정 코드를 통과시킨다.
 - 검증 성공 시 `ticket`(300초) 발급 — 소비(가입/로그인에서 재검증)는 다음 이슈 몫이다.
@@ -35,7 +43,7 @@
   있으면 실제 발송을 생략한다"로 해석했다. OTP 자체는 평소처럼 생성·저장하고,
   verify()에서 실제 코드와 bypass 코드 둘 다 허용한다.
 - **`common/`의 전역 `@RestControllerAdvice`가 아직 없다**(소유자 미지정,
-  docs/backend/01-architecture.md 6절) — `ActionController`와 같은 임시방편으로
+  docs/backend/01-architecture.md 7절) — `ActionController`와 같은 임시방편으로
   `SmsController`에 로컬 `@ExceptionHandler(ApiException.class)`를 뒀다. 전역
   advice가 생기면 지운다.
 - Bean Validation(`@Valid`)을 쓰지 않았다 — 전역 advice가 없는 상태에서 검증

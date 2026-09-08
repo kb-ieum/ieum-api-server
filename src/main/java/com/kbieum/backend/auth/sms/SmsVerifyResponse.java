@@ -3,7 +3,7 @@ package com.kbieum.backend.auth.sms;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
- * {@code POST /auth/sms/verify} 응답. {@code docs/04-endpoints.md} 1-1절과 1:1.
+ * {@code POST /auth/sms/verify} 응답. {@code ieum-spec/shared/04-endpoints.md} 1-1절과 1:1.
  */
 public record SmsVerifyResponse(
 

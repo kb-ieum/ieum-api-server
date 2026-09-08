@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/v1/media/tts/{audio_id}.mp3} — docs/03-api-contract.md 8절.
+ * {@code GET /api/v1/media/tts/{audio_id}.mp3} — ieum-spec/shared/03-api-contract.md 8절.
  *
  * <p>⚠️ <b>임시 인증 체크</b>: {@code Authorization} 헤더가 있는지만 본다. 진짜 JWT
  * 검증(Spring Security 필터 체인)은 아직 이 저장소 어디에도 없다(레인 C, 이슈 #19는

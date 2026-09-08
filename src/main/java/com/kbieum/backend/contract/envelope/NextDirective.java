@@ -30,7 +30,7 @@ public record NextDirective(
         /**
          * {@code id}가 스키마를 결정하는 판별합집합이라 타입 하나로 못 묶는다.
          * 각 모듈이 자기 스키마의 빌더를 갖고 {@code Map}으로 내보낸다.
-         * 스키마는 {@code docs/05-next-data-schemas.md}.
+         * 스키마는 {@code ieum-spec/shared/05-next-data-schemas.md}.
          * <p>🔲 Day 0 확정: 타입 안전을 원하면 {@code sealed interface NextData} + 구현체로
          * 갈 수 있다. 지금은 Map으로 둔다.
          */

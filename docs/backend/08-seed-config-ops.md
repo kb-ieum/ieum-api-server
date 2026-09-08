@@ -18,12 +18,12 @@
 
 ## 1. 마스터 데이터 (없으면 판정 자체가 안 돈다) — B 소유
 
-### 1-1. `ACTION_MASTER` — 게이트 6행 + 업무 단계 10행
-값은 `docs/07-constants.md` 1절이 단일 출처. **여기 다시 적지 않고 그 표를 그대로** 넣는다
+### 1-1. `ACTION_MASTER` — 게이트 6행 + 업무 단계 17행
+값은 `ieum-spec/shared/07-constants.md` 1절이 단일 출처. **여기 다시 적지 않고 그 표를 그대로** 넣는다
 (난이도 가중치·기본 소요시간·`feasible`·`required_data_schema`).
 
 ### 1-2. `TASK_TYPE` / `TASK_STEP` — 업무 16종
-`docs/06-domain-rules.md` 2절 표 그대로.
+`ieum-spec/shared/06-actions-and-fields.md` 2절 표 그대로.
 
 ⚠️ **`FR-S-FIN-07`만 2단계다.** 이 하나가 다단계 프로토콜 전체를 검증하는 유일한 케이스이므로
 **시드가 틀리면 통합 지점 ②가 통째로 막힌다.**
@@ -54,7 +54,7 @@
 ## 2. 시연 사용자 (페르소나 3명) — B 소유
 
 `USER` + `PERSONALIZATION_PROFILE` + `TASK_TYPE_SUCCESS_RATE`에 넣는다.
-값은 `docs/07-constants.md` 4절.
+값은 `ieum-spec/shared/07-constants.md` 4절.
 
 | | A — 박정순 | B — 김순자 | C — 이말녀 |
 |---|---|---|---|
@@ -68,7 +68,9 @@
 
 ### 2-1. SMS 인증을 어떻게 통과시킬 것인가
 실제 SOLAPI로 보내면 시연 기기로 문자를 받아야 하고 통신 상태에 데모가 걸린다.
-**로컬·데모 프로파일에서는 고정 코드(`000000`)를 통과시키는 우회로**를 둔다
+**데모 프로파일에서만 고정 코드(`000000`)를 통과시키는 우회로**가 켜져 있다
+(`application-demo.yaml`). 로컬은 기본이 빈 값이라 실제 SOLAPI로 발송한다 — 우회가
+필요하면 `application-local.yaml`의 `app.sms.bypass-code`를 `000000`으로 되돌린다
 (`app.sms.bypass-code`). 운영 프로파일에서는 꺼진다.
 
 🔲 실제 SOLAPI 발송을 데모에서 한 번은 보여줄지(실현가능성 근거)는 팀 판단.

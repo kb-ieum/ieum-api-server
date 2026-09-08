@@ -3,7 +3,7 @@ package com.kbieum.backend.nlu.llm;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** {@code app.llm.*} — docs/07-constants.md 6절과 1:1. application.yaml에 값이 있다. */
+/** {@code app.llm.*} — ieum-spec/shared/07-constants.md 6절과 1:1. application.yaml에 값이 있다. */
 @ConfigurationProperties("app.llm")
 public record LlmProperties(
         /** 턴당 1회 호출의 타임아웃. */

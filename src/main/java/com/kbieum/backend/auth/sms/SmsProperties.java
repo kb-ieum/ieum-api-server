@@ -4,7 +4,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * {@code app.sms.*} — docs/07-constants.md 6·7절. 값을 고칠 때 코드를 열지 않는다.
+ * {@code app.sms.*} — ieum-spec/shared/07-constants.md 6·7절. 값을 고칠 때 코드를 열지 않는다.
  *
  * @param senderNumber   SOLAPI에 사전 등록된 발신번호. 등록 안 돼 있으면 발송 자체가 실패한다.
  * @param apiKey         SOLAPI API key.

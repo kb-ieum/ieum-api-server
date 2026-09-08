@@ -13,7 +13,7 @@
 ## 1. `channel/master` — 마스터 데이터
 
 세 테이블(`TASK_TYPE` / `TASK_STEP` / `ACTION_MASTER`)의 시드가 이 모듈 소유다.
-값은 **`docs/06-domain-rules.md` 2절 표**와 **`docs/07-constants.md` 1절**이 단일 출처.
+값은 **`ieum-spec/shared/06-actions-and-fields.md` 2절 표**와 **`ieum-spec/shared/07-constants.md` 1절**이 단일 출처.
 
 ⚠️ **`FR-S-FIN-07`만 2단계다.** 이 하나가 다단계 프로토콜 전체를 검증하는 유일한 케이스이므로
 **시드가 틀리면 통합 지점 ②가 통째로 막힌다.**
@@ -34,14 +34,14 @@ public TaskChannelVerdict judgeTask(List<StepVerdict> steps) { ... }
 public int difficulty(TaskType type, InterfaceRegistry registry) { ... }
 ```
 
-규칙 자체는 `docs/06-domain-rules.md` 1-3절 의사코드 그대로.
+규칙 자체는 `docs/backend/10-channel-visit-rules.md` 1-3절 의사코드 그대로.
 
 ### 2-2. ⚠️ 구현 시 놓치기 쉬운 것
 
 | 항목 | 주의 |
 |---|---|
 | `FR-S-FIN-08~10` | **규칙을 적용하지 않고 항상 `완전대면`을 반환한다.** 규칙대로 계산하면 "예약 접수" 단계가 비대면으로 나온다 — 서비스 범위의 설계 결정이지 규칙의 결과가 아니다 |
-| 전체 난이도 | `Σ슬롯개수 + Σ인터페이스난이도`. **이중으로 더하는 게 아니다** (2-4절 주석 참고) |
+| 전체 난이도 | `Σ(필수 필드 개수) + Σ(필드 타입 난이도) + Σ(게이트 난이도)`. 실값은 `ieum-spec/shared/07-constants.md` 1절, 계산식은 `backend/10-channel-visit-rules.md` 1-4절 |
 | `channel_verdict` 캐시 | 🔲 컬럼에 저장할지 매번 계산할지 미확정. **저장하면 마스터 변경 시 재계산/무효화 로직이 필요하다** |
 | 필드 개수 | `ACTION_MASTER.field_schema`에서 **유도**한다 (필수 필드만). 컬럼으로 이중 저장하지 않는다 |
 
@@ -92,7 +92,7 @@ PATCH /actions/{id}/fields 로 이미 채워진 키가 다시 들어올 때마�
 ### 3-3. 계산 시점
 
 ★ **0. 진입 조건 — `TASK_TYPE.domain == 'FIN'`.** 아니면 계산 자체를 하지 않는다
-(`docs/06-domain-rules.md` 1-0절). 잡담·생활 일정에는 점수가 없다.
+(`docs/backend/10-channel-visit-rules.md` 1-0절). 잡담·생활 일정에는 점수가 없다.
 
 1. 대화 시작 시점 — 정적 프로필만
 2. **진행 중 매 턴 재계산** — CHN-02는 **업무 도중 상태가 바뀔 수 있는 유일한 판정 레이어**
@@ -110,7 +110,7 @@ PATCH /actions/{id}/fields 로 이미 채워진 키가 다시 들어올 때마�
   플래그를 인스턴스 단위로 세션에 둔다.
 
 ### 3-5. ★ 검산 테스트를 반드시 쓴다
-`docs/07-constants.md` 4절의 페르소나 3명이 각각 **86 / 61 / 58**이 나오는지,
+`ieum-spec/shared/07-constants.md` 4절의 페르소나 3명이 각각 **86 / 61 / 58**이 나오는지,
 B가 "재시도 1 + 혼란 1"에서 **47**로 떨어지는지 단위 테스트로 고정한다.
 **시나리오 3-B가 이 값에 의존한다.**
 
@@ -132,7 +132,7 @@ createInstance(userId, sessionId, taskTypeId)
 단계가 최대 2개라 비용도 없다.
 
 ### 4-2. 상태 전이
-전이표는 `docs/06-domain-rules.md` 4-3절 그대로 구현한다.
+전이표는 `ieum-spec/shared/06-actions-and-fields.md` 4-3절 그대로 구현한다.
 
 ★ **핵심 세 가지**:
 1. **인증 실패는 단계 상태를 바꾸지 않는다** — `pending` 유지, 재시도 무제한
@@ -157,7 +157,7 @@ createInstance(userId, sessionId, taskTypeId)
 ⚠️ **데모 당일 날짜가 슬롯 생성 범위 안에 있어야 한다.** 4주치를 미리 만들어두므로 평소엔
 문제없지만, DB를 오래 안 갈아엎었다면 확인할 것.
 
-### 5-2. 슬롯 구성 (`docs/07-constants.md` 2절)
+### 5-2. 슬롯 구성 (`ieum-spec/shared/07-constants.md` 2절)
 30분 단위 · 슬롯당 2명 · 월~금 09:00~16:00 (점심 12:00~13:00 제외) · 하루 12칸
 
 ### 5-3. ★ 카운터가 움직이는 지점은 두 곳뿐 (슬롯 하나가 아니라 N칸 단위)
@@ -175,7 +175,7 @@ FR-S-FIN-13   취소 → 그 예약이 점유했던 슬롯 N칸의 available_cou
 봐서는 안 된다 — 아래 조건을 **전부** 만족해야 그 시작 슬롯을 "가용"으로 본다.
 
 ```
-N = duration_to_slot_count(business_type)   # docs/07-constants.md 2절 표가 출처
+N = duration_to_slot_count(business_type)   # ieum-spec/shared/07-constants.md 2절 표가 출처
 candidate = 시작 슬롯 후보
 슬롯들 = [candidate, candidate+1칸, ..., candidate+(N-1)칸]   # 같은 org_id·같은 slot_date
 
@@ -193,7 +193,7 @@ candidate = 시작 슬롯 후보
 **이 판단은 한 곳에서만 구현하고 아래 세 지점이 전부 그것을 호출한다** — 로직이
 갈라지면 한쪽만 고치고 잊는 사고가 난다:
 - `FR-C-VISIT-02` 초안 자동 생성 (6-1절)
-- `FR-S-VISIT-03` 최적화 후보 탐색 (6-2절, `channel-visit-logic.md` 5-3의
+- `FR-S-VISIT-03` 최적화 후보 탐색 (`backend/10-channel-visit-rules.md` 6-2절의
   `예약_가능_슬롯_조회`)
 - `PATCH /reservations/draft`로 슬롯을 직접 바꿀 때
 
@@ -213,7 +213,7 @@ candidate = 시작 슬롯 후보
 - 실패(거주지 미등록·전 지점 만석) → 초안 없이 진행, `draft_ready: false`
 
 ### 6-2. VISIT-03 최적화 (①~④)
-알고리즘·임계값은 `docs/06-domain-rules.md` 6절 그대로.
+알고리즘·임계값은 `docs/backend/10-channel-visit-rules.md` 6절 그대로.
 
 ⚠️ **구현 시 놓치기 쉬운 것**:
 - **후보 슬롯 탐색도 5-4절 기준(연속 N칸)을 그대로 따른다** — 시작 슬롯 하나의
@@ -281,7 +281,7 @@ POST /reservations { step_progress_id, org_id, slot_id }   # slot_id = 시작 �
 덮어쓰지 않게 하기 위해.
 
 ### 7-4. 장소
-장소가 언급되는 개인 일정은 `ADDRESS` 인터페이스로 확정해 `address_id`로 저장한다.
+장소가 언급되는 개인 일정은 필드 타입 `place`로 확정해 `address_id`로 저장한다.
 **해커톤은 지오코딩 없이 좌표 하드코딩 매핑.**
 이 좌표가 **VISIT-03의 입력**이 된다.
 
@@ -300,7 +300,7 @@ POST /reservations { step_progress_id, org_id, slot_id }   # slot_id = 시작 �
 | 중복 방지 | `SCHEDULE_NOTIFICATION` 발송 이력 row |
 | 탭 시 이동 | `/schedules/:id` |
 
-페이로드는 `docs/04-endpoints.md` 7-2절.
+페이로드는 `ieum-spec/shared/04-endpoints.md` 7-2절.
 
 **`transfer_resolved` 알림도 이 모듈이 발송한다** (`finance`가 `unknown`을 확정했을 때).
 

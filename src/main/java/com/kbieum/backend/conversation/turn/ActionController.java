@@ -37,7 +37,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * {@code /actions/*} 계열 — docs/04-endpoints.md 3-1절·3-B절.
+ * {@code /actions/*} 계열 — ieum-spec/shared/04-endpoints.md 3-1절·3-B절.
  *
  * <p>★ 엔드포인트는 {@code conversation/turn}(레인 A)이 소유하고, 검증은 {@code action_id}로
  * {@link ActionDispatcher}에 위임한다(docs/backend/01-architecture.md 5-1절).
@@ -135,7 +135,7 @@ public class ActionController {
         return new FieldsPatchResponse(fields, allRequiredFilled);
     }
 
-    /** 도움 요청("잘 모르겠어요" 버튼) — LLM을 태우지 않는다. docs/04-endpoints.md 3-B절. */
+    /** 도움 요청("잘 모르겠어요" 버튼) — LLM을 태우지 않는다. ieum-spec/shared/04-endpoints.md 3-B절. */
     @PostMapping("/{actionProgressId}/help")
     public ResponseEntity<ActionAcceptedResponse> help(@PathVariable String actionProgressId) {
         ActionProgressId id = new ActionProgressId(actionProgressId);

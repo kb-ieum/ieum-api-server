@@ -4,7 +4,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * {@code app.tts.*} — docs/07-constants.md 6절. 값을 고칠 때 코드를 열지 않는다.
+ * {@code app.tts.*} — ieum-spec/shared/07-constants.md 6절. 값을 고칠 때 코드를 열지 않는다.
  *
  * @param apiKey     Typecast {@code X-API-KEY}. 없으면 TTS 전체가 불가능하다(합성은 매번
  *                   실패해 {@code audio_url: null}로만 나간다 — 그래도 대화는 끊기지 않는다).

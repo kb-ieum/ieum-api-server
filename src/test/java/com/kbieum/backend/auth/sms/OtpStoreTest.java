@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * docs/07-constants.md 7절: 인증번호 유효시간 3분, 재발송 대기 30초, 재입력 횟수 제한 없음.
+ * ieum-spec/shared/07-constants.md 7절: 인증번호 유효시간 3분, 재발송 대기 30초, 재입력 횟수 제한 없음.
  */
 class OtpStoreTest {
 

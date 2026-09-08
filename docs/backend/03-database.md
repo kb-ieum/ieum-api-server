@@ -19,7 +19,7 @@
 | STT 정규화 이력 | **애플리케이션 로그만** | 대화 기록을 오염시키지 않기 위해 |
 
 ★ **영속화 경계 = 큐 항목이 `in_progress`로 전환되는 순간** = 사용자가 "네"라고 한 순간.
-`02-policy/consent-principle.md`의 실행 전 확인 원칙과 같은 선이다.
+`ieum-spec/shared/09-policies.md` 1-5절의 실행 전 확인 원칙과 같은 선이다.
 
 ---
 
@@ -179,7 +179,7 @@ TASK_STEP
   action_id                  FK  string   → ACTION_MASTER  ★ NOT NULL (모든 단계가 action을 갖는다)
   physical_delivery_method       '불필요' | '우편가능' | '본인직접수령필수'
   document_signature_requirement '불필요' | '비대면대체가능' | '실물서명필수'
-  expected_duration_min          int      docs/07-constants.md 2절
+  expected_duration_min          int      ieum-spec/shared/07-constants.md 2절
   channel_verdict                '비대면' | '대면'   ★ 규칙으로 자동 도출한 캐시값
 
 ACTION_MASTER                                 ★ 게이트와 업무 단계가 한 레지스트리에
@@ -194,7 +194,7 @@ ACTION_MASTER                                 ★ 게이트와 업무 단계가 
   difficulty_weight              int      게이트 자체 난이도. TASK_STEP은 0 (필드에서 나옴)
   failure_mode                   string   'sync_4xx' | 'envelope'
   feasible                       string   Y/N
-  default_duration_min           int
+  default_duration_sec           int      ★ 초 단위다 (분 아님)
   → ★ INFO_INPUT / ADDRESS 행은 없다. 그것들은 action이 아니라 필드 타입이었다
   → ★ family='TASK_STEP' 행이 LLM 프롬프트의 action 카탈로그를 생성한다
     (04-conversation-pipeline.md 3-2절). 손으로 두 벌 관리하지 않는다 —
@@ -219,16 +219,14 @@ TASK_STEP_PROGRESS
   progress_id                PK  string   ★ 그대로 멱등성 키로 쓰인다
   instance_id / step_id      FK
   status                         'pending' | 'completed' | 'failed'
-  slot_values                    JSONB, nullable   ★ v17 신설
-      { "<slot_key>": { "value": <원값|null>, "display": <문자열|null>,
-                        "filled_via": "voice"|"touch"|"text"|null,
-                        "filled_at": <datetime|null> } }
+  → ★ 필드 값은 여기 없다. `ACTION_PROGRESS.field_values` 한 곳에만 저장한다
   completed_at                   datetime, nullable
   → ★ 인스턴스 생성 시 전 단계를 미리 pending으로 만든다 (도달 시 만들면
      S-RESERVATION-LIST의 "예약 미정"을 조회할 수 없다)
-  → ★ 그때 slot_values도 함께 만든다 — slot_schema_key의 전 슬롯을 넣고, 발화에서
-     파싱된 값은 채우고(프리필) 나머지는 value:null. 골격이 항상 완전해야
-     GET /actions/{id} 하나로 앱이 화면을 그릴 수 있다 (field_schema를 앱에 복제하지 않음)
+  → ★ 필드 값은 `ACTION_PROGRESS.field_values`가 갖는다. 그쪽도 함께 만들면서
+     `field_schema`의 전 필드를 넣고, 발화에서 파싱된 값은 채우고(프리필) 나머지는
+     value:null. 골격이 항상 완전해야 GET /actions/{id} 하나로 앱이 화면을 그릴 수
+     있다 (field_schema를 앱에 복제하지 않음)
 
 ACTION_PROGRESS                               ★ 페이로드 저장소이자 호출 기록
   action_progress_id         PK  string   ★ 와이어에 나가는 유일한 진행 식별자
@@ -247,17 +245,13 @@ ACTION_PROGRESS                               ★ 페이로드 저장소이자 �
 ```
 SELF_AUTH:      { method: "PIN"|"BIOMETRIC", result: "success"|"fail" }
 PHONE_VERIFY:   { phone_number: string, otp_sent_at: datetime, otp_verified_at: datetime|null }
-INFO_INPUT:     { slot_name: string, slot_value: string|number|date,
-                  filled_via: "voice"|"touch"|"text" }
 PLACE_SEARCH:   { query_category: string,
                   candidates: [{org_id, name, distance_m}], selected_org_id: string }
-ADDRESS:        { raw_utterance: string, resolved_address_text: string,
-                  lat: number, lng: number }
 
 CERT_AUTH / VIDEO_CALL / E_SIGNATURE:  🔲 보류 (해커톤에서 호출되지 않음)
 ```
 
-★ **이 스키마가 곧 인터페이스 신호 프로토콜의 요청/응답 스키마다.**
+★ **이 스키마가 곧 action 프로토콜의 요청/응답 스키마다.**
 `ACTION_PROGRESS.field_values`에 그대로 들어가므로 **별도 감사 로깅 스키마가 필요 없다.**
 
 ---
@@ -335,7 +329,7 @@ FR-S-FIN-13    취소       → status=cancelled
                             + 그 예약의 RESERVATION_SLOT 전부 available_count +1
 ```
 
-N(업무별 필요 슬롯 칸 수)은 `docs/07-constants.md` 2절 표가 출처다. **동시성 처리도
+N(업무별 필요 슬롯 칸 수)은 `ieum-spec/shared/07-constants.md` 2절 표가 출처다. **동시성 처리도
 확정 지점 한 곳만 보면 된다**는 것은 그대로지만, 그 지점에서 N칸 중 일부만 차감되고
 나머지가 실패하는 **부분 성공을 허용하지 않는다** — `UPDATE ... WHERE available_count > 0`
 으로 N칸을 한 번에 갱신하고 영향받은 행 수가 N과 다르면 트랜잭션을 롤백한다. 신청 순간
@@ -420,7 +414,7 @@ CONVERSATION_MESSAGE                          한 행 = 한 사람의 발화/응
 
 ### 6-1. ★ 이 테이블은 **실제 발화·응답만** 담는다
 
-PIN 입력 결과 같은 인터페이스 제출은 **새 메시지 row로 만들지 않는다**:
+PIN 입력 결과 같은 action 제출은 **새 메시지 row로 만들지 않는다**:
 - PIN 입력 결과는 **발화가 아니다.** `content`에 무엇을 넣어도 대화 재생 시 어색해진다.
 - `ACTION_PROGRESS`가 이미 그 기록을 담당한다 — 이중 기록.
 

@@ -60,7 +60,7 @@ management.endpoints.web.exposure.include: health,info
 ┌──────────────────────────────────────────────────────────┐
 │ Flutter 앱 (시니어 전용)                                    │
 │  · 온디바이스 STT → 서버로는 오디오가 아니라 텍스트만 전송    │
-│  · 인터페이스 신호 핸들러                                    │
+│  · action 신호 핸들러                                        │
 └──────────────┬───────────────────────────────────────────┘
                │ HTTPS (REST + 폴링) · FCM 수신
                │ 요청 본문 = 발화 텍스트
@@ -168,7 +168,7 @@ src/main/java/com/kbieum/backend/
 │   ├── port/                      TaskProgressPort, TurnResumePort,
 │   │                              AuthGatePort, SchedulePort, ReservationDraftPort
 │   ├── value/                     Money, ProgressId, ActionProgressId, StateId
-│   └── error/                     ErrorCode (docs/03-api-contract.md 6-3절 표와 1:1), ApiException
+│   └── error/                     ErrorCode (ieum-spec/shared/03-api-contract.md 6-3절 표와 1:1), ApiException
 │
 ├── conversation/                레인 A
 │   ├── api/                       대화 턴 POST, 폴링 GET, 세션 종료
@@ -232,7 +232,7 @@ GET/PATCH/POST /actions/{action_progress_id}[/fields|/complete|/help]
 POST /conversations/messages          → conversation/api  (A 소유) ─┘
 ```
 
-> ⚠️ **경로는 `docs/04-endpoints.md`가 정답이다.** 대화 전송 경로에 세션 ID가 없고
+> ⚠️ **경로는 `ieum-spec/shared/04-endpoints.md`가 정답이다.** 대화 전송 경로에 세션 ID가 없고
 > (`POST /conversations/messages`), action 완료 경로는 하나뿐이다.
 
 검증 로직과 그 엔드포인트가 같은 모듈에 있으면 스키마를 바꿀 때 **한 사람만 움직인다.**
@@ -258,7 +258,7 @@ POST /conversations/messages          → conversation/api  (A 소유) ─┘
 | FR | `FR-C-CHN-01~03`, `FR-C-VISIT-01~02`, `FR-S-VISIT-03~04`, `FR-S-LIFE-01/02/04`, `FR-S-FIN-13` |
 | 문서 | `07-channel-visit-schedule.md`, `shared/06`, `shared/07` 1~5·8절 |
 | 외부 의존 | FCM (지오코딩은 범위 밖 — 좌표 하드코딩) |
-| 소유 테이블 | `TASK_*`, `INTERFACE_*`, `PLACE`, `ORGANIZATION`, `ORG_*`, `RESERVATION`, `LIFE_SCHEDULE`, `SCHEDULE_NOTIFICATION`, `PERSONALIZATION_*` |
+| 소유 테이블 | `TASK_*`, `ACTION_MASTER`, `ACTION_PROGRESS`, `PLACE`, `ORGANIZATION`, `ORG_*`, `RESERVATION`, `LIFE_SCHEDULE`, `SCHEDULE_NOTIFICATION`, `PERSONALIZATION_*` |
 | 특징 | **발표의 차별점 두 개가 전부 여기 있다.** 순수 룰이라 단위 테스트로 검증하기 쉽다 |
 
 ### 레인 C — 인증·금융
@@ -325,7 +325,7 @@ B는 일정 자동 감지에 쓴다. 나중에 바꾸면 셋 다 영향받는다
 
 ★ **원칙: 클라이언트는 업무에 관한 어떤 판정도 하지 않는다.** 화면 전환조차 서버가 보낸
 신호에 따라 일어나며, 클라이언트의 1차 입력 검사는 편의일 뿐 서버가 항상 다시 검증한다.
-**유일한 예외는 음성 인식 계층**(`docs/08-scope-and-mocks.md` 7-1절).
+**유일한 예외는 음성 인식 계층**(`ieum-spec/shared/08-scope-and-mocks.md` 7-1절).
 
 ---
 

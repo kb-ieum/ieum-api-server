@@ -10,7 +10,7 @@ import com.kbieum.backend.contract.envelope.TurnContext;
 import java.util.Locale;
 
 /**
- * {@code GET /conversations/messages/{request_id}} 폴링 응답. {@code docs/03-api-contract.md} 5절.
+ * {@code GET /conversations/messages/{request_id}} 폴링 응답. {@code ieum-spec/shared/03-api-contract.md} 5절.
  *
  * <p>{@code ready} 상태일 때는 {@link Envelope}(4절)와 같은 필드를 {@code status}와 함께
  * 얹어 내려보낸다 — 대화 응답 형태를 두 곳에서 따로 정의하지 않는다.

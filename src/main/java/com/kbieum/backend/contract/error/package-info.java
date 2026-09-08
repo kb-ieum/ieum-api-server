@@ -3,7 +3,7 @@
  *
  * <p>담긴 것: {@code ErrorCode}(HTTP 상태와 1:1) · {@code ApiException}
  *
- * <p>★ <b>{@code docs/03-api-contract.md} 6-3절 표와 1:1이다. 임의로 추가하지 않는다.</b>
+ * <p>★ <b>{@code ieum-spec/shared/03-api-contract.md} 6-3절 표와 1:1이다. 임의로 추가하지 않는다.</b>
  *
  * <p>★ 원칙: <b>대화로 답할 수 있으면 에러가 아니다.</b> 잔액 부족·한도 초과·출금동의
  * 없음·수취인 못 찾음은 {@code ErrorCode}에 없다 — 전부 대화 응답이다.

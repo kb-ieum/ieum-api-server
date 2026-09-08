@@ -79,4 +79,4 @@ V<번호>__<snake_case_설명>.sql
 
 - 전체 스키마: `docs/backend/03-database.md`
 - 시드 실값: `docs/backend/08-seed-config-ops.md`
-- 값의 단일 출처: `docs/07-constants.md`
+- 값의 단일 출처: `ieum-spec/shared/07-constants.md`

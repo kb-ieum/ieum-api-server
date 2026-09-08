@@ -19,7 +19,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * {@code conversation.turn.ActionControllerTest}와 같은 방식 — Spring 컨텍스트 없이 실제
- * 협력 객체를 조립해 왕복(발송→검증)이 문서(docs/04-endpoints.md 1-1절)대로 동작하는지 확인한다.
+ * 협력 객체를 조립해 왕복(발송→검증)이 문서(ieum-spec/shared/04-endpoints.md 1-1절)대로 동작하는지 확인한다.
  */
 class SmsControllerTest {
 

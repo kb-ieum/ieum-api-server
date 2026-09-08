@@ -1,7 +1,7 @@
 package com.kbieum.backend.contract.error;
 
 /**
- * HTTP 에러 코드. ★ {@code docs/03-api-contract.md} 6-3절 표와 <b>1:1</b>.
+ * HTTP 에러 코드. ★ {@code ieum-spec/shared/03-api-contract.md} 6-3절 표와 <b>1:1</b>.
  * <b>임의로 추가하지 않는다.</b>
  *
  * <p>★ 원칙: <b>대화로 답할 수 있으면 에러가 아니다.</b> 잔액 부족·한도 초과·출금동의

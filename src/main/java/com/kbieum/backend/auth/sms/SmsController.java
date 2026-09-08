@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code POST /auth/sms/send} · {@code POST /auth/sms/verify} — docs/04-endpoints.md 1-1절.
+ * {@code POST /auth/sms/send} · {@code POST /auth/sms/verify} — ieum-spec/shared/04-endpoints.md 1-1절.
  * 가입 전 구간이라 {@code Authorization}은 없고 {@code X-Device-Id}만 필수다.
  */
 @Slf4j

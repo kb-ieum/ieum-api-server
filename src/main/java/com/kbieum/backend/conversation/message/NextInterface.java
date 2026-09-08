@@ -7,7 +7,7 @@ import java.util.Map;
  * docs/backend/03-database.md 6절. JSONB로 저장된다.
  *
  * <p>★ 문서 원문은 {@code interface_id}지만 그 이름은 폐기됐다
- * (docs/02-glossary-and-ids.md 6절 — {@code interface_id} → {@code action_id}). 여기서는
+ * (ieum-spec/shared/02-glossary-and-ids.md 6절 — {@code interface_id} → {@code action_id}). 여기서는
  * 현재 이름을 쓴다.
  *
  * @param actionId       요구한 게이트의 {@code ACTION_MASTER.action_id}

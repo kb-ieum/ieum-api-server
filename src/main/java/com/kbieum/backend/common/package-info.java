@@ -7,7 +7,7 @@
  * <p>★ {@code ApiException}을 잡아 {@code { "error": { "code", "message", "detail" } }}로
  * 변환하는 것이 이 패키지의 첫 번째 일이다.
  *
- * <p>★ <b>모든 수치는 {@code docs/07-constants.md} 한 곳에서 온다.</b> 코드에 상수를
+ * <p>★ <b>모든 수치는 {@code ieum-spec/shared/07-constants.md} 한 곳에서 온다.</b> 코드에 상수를
  * 흩뿌리지 않고 {@code app.*} 설정으로 받는다 — 리허설에서 어색하면 한 번에 고칠 수 있어야 한다.
  *
  * <p>⚠️ <b>소유자를 한 명으로 지정한다.</b> "공용이니 아무나"가 가장 잘 깨진다.

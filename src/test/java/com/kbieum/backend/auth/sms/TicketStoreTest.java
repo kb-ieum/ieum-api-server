@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** docs/07-constants.md 7절: {@code ticket} 유효시간 300초. */
+/** ieum-spec/shared/07-constants.md 7절: {@code ticket} 유효시간 300초. */
 class TicketStoreTest {
 
     private static final TicketProperties PROPERTIES = new TicketProperties(Duration.ofSeconds(300));

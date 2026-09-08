@@ -6,8 +6,8 @@
 **이 반나절이 남은 기간의 병렬성을 결정한다. 건너뛰면 매일 충돌한다.**
 
 - [ ] ⚠️ **Spring AI ↔ Boot 4 호환 확인** — 최우선. 안 맞으면 Boot 3.x로 내리거나
-      `RestClient` 직접 호출로 전환 (`01-overview.md` 1-1절)
-- [ ] **`contract` 확정·동결** (`02-contract-module.md`)
+      `RestClient` 직접 호출로 전환 (`backend/01-architecture.md` 1-1절)
+- [ ] **`contract` 확정·동결** (`backend/02-contract.md`)
 - [ ] DB 스키마 초안 + **Flyway 대역 분배** (A: `V1xx` / B: `V2xx` / C: `V3xx`)
 - [ ] **목데이터·시드 형태 합의** — C가 만드는 계좌·거래를 A는 문구 생성에, B는 일정 자동
       감지에 쓴다. 나중에 바꾸면 셋 다 영향받는다
@@ -52,7 +52,7 @@
 2. SMS/OTP + ticket → 가입·로그인·토큰 갱신
 3. credential (PIN 해시 / Android Keystore 생체 서명 검증)
 4. 민감정보 게이트 (AuthGatePort)
-5. 계좌 연동 2단계 동의 + 조회 API 4종
+5. 계좌 연동 2단계 동의 + 조회 API 5종
 6. TransferPort + MockTransferAdapter (★실패 주입 포함)
 7. 송금 검증 5단계 → 멱등성 → unknown 처리
 8. 즐겨찾기·대표계좌·자동이체
@@ -124,7 +124,7 @@ B: GET /reservations/draft → POST /reservations → 슬롯 −1 + 단계2 comp
 
 | # | 시나리오 | 확인 |
 |---|---|---|
-| 1 | 말벗 일정 등록 | 공감 한마디가 **업무 문장 앞에** 붙는지 / `LIFE_01_SCHEDULE` action의 `complete` **전에는 저장하지 않는지** / 장소·좌표가 저장되는지 / ★ **CHN 점수를 계산하지 않는지**(domain=LIFE — 06-domain-rules 1-0절) |
+| 1 | 말벗 일정 등록 | 공감 한마디가 **업무 문장 앞에** 붙는지 / `LIFE_01_SCHEDULE` action의 `complete` **전에는 저장하지 않는지** / 장소·좌표가 저장되는지 / ★ **CHN 점수를 계산하지 않는지**(domain=LIFE — 10-channel-visit-rules 1-0절) |
 | 2 | 음성 조회 | 5분 초과 시 `next{kind:"state", id:"REAUTH_REQUIRED"}` **선제 신호**가 오는지 / `INQUIRY_COMPLETED`의 `display` 순서 |
 | 3 | 음성 송금 (페르소나 A) | 통합 ①과 동일 |
 | **3-B** | **대면 전환 (페르소나 B)** | 재시도 1 + 혼란 1에서 **47점**으로 떨어지는지 (61 − 6 − 8) / `CHANNEL_SWITCH_SUGGESTED`에 **사유 필드가 없는지** / "계속 해보기" 후 **재제안하지 않는지** |
