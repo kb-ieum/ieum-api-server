@@ -29,9 +29,13 @@ public class BiometricController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/login/biometric/challenge")
-    public BiometricChallengeResponse challenge(@RequestHeader(value="X-Device-Id", required=false) String deviceId) {
-        return BiometricChallengeResponse.from(service.issueChallenge(deviceId));
+    @PostMapping("/biometric/challenges")
+    public BiometricChallengeResponse challenge(
+            @RequestHeader(value="Authorization", required=false) String authorization,
+            @RequestHeader(value="X-Device-Id", required=false) String deviceId,
+            @RequestBody(required=false) BiometricChallengeRequest request) {
+        return BiometricChallengeResponse.from(service.issueChallenge(
+                authorization, deviceId, request == null ? null : request.purpose()));
     }
 
     @PostMapping("/login/biometric")

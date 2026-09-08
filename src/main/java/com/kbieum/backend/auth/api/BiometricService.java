@@ -52,29 +52,41 @@ public class BiometricService {
     }
 
     @Transactional(readOnly = true)
-    public BiometricChallengeStore.IssuedChallenge issueChallenge(String deviceId) {
+    public BiometricChallengeStore.IssuedChallenge issueChallenge(
+            String authorization, String deviceId, BiometricChallengePurpose purpose) {
         requireDevice(deviceId);
-        Device device = deviceRepository.findById(deviceId.trim())
-                .orElseThrow(() -> new ApiException(ErrorCode.DEVICE_NOT_REGISTERED, "등록되지 않은 기기입니다"));
+        if (purpose == null)
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "purpose가 필요합니다");
+        Device device;
+        if (purpose == BiometricChallengePurpose.LOGIN) {
+            device = deviceRepository.findById(deviceId.trim())
+                    .orElseThrow(() -> new ApiException(ErrorCode.DEVICE_NOT_REGISTERED, "등록되지 않은 기기입니다"));
+        } else {
+            AuthenticatedUser user = sessionService.authenticate(bearerToken(authorization), deviceId.trim());
+            device = deviceRepository.findByDeviceIdAndUserId(user.deviceId(), user.userId())
+                    .orElseThrow(() -> new ApiException(ErrorCode.DEVICE_NOT_REGISTERED, "사용자의 기기가 아닙니다"));
+        }
         credentialRepository.findByUserIdAndDeviceIdAndCredentialType(
                 device.getUserId(), device.getDeviceId(), CredentialType.BIOMETRIC)
                 .orElseThrow(() -> new ApiException(ErrorCode.AUTH_FAILED, "등록된 생체 인증 정보가 없습니다"));
-        return challengeStore.issue(device.getUserId(), device.getDeviceId());
+        return challengeStore.issue(device.getUserId(), device.getDeviceId(), purpose);
     }
 
     @Transactional
     public AuthSessionService.IssuedSession login(String deviceId, BiometricLoginRequest request) {
         requireDevice(deviceId);
-        if (request == null || blank(request.challenge()) || blank(request.signature()))
-            throw new ApiException(ErrorCode.VALIDATION_ERROR, "challenge와 signature가 필요합니다");
-        BiometricChallengeStore.Entry challenge = challengeStore.consume(request.challenge())
+        if (request == null || blank(request.challengeId()) || blank(request.signature()))
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "challenge_id와 signature가 필요합니다");
+        BiometricChallengeStore.Entry challenge = challengeStore.consume(request.challengeId())
                 .orElseThrow(() -> new ApiException(ErrorCode.AUTH_FAILED, "유효하지 않은 challenge입니다"));
+        if (challenge.purpose() != BiometricChallengePurpose.LOGIN)
+            throw new ApiException(ErrorCode.AUTH_FAILED, "로그인 목적의 challenge가 아닙니다");
         if (!challenge.deviceId().equals(deviceId.trim()))
             throw new ApiException(ErrorCode.AUTH_FAILED, "다른 기기의 challenge입니다");
         AuthCredential credential = credentialRepository.findByUserIdAndDeviceIdAndCredentialType(
                 challenge.userId(), challenge.deviceId(), CredentialType.BIOMETRIC)
                 .orElseThrow(() -> new ApiException(ErrorCode.AUTH_FAILED, "등록된 생체 인증 정보가 없습니다"));
-        if (!verify(credential.getCredentialKey(), challenge.bytes(), request.signature()))
+        if (!verifySignature(credential.getCredentialKey(), challenge.bytes(), request.signature()))
             throw new ApiException(ErrorCode.AUTH_FAILED, "생체 인증 서명이 올바르지 않습니다");
         credential.recordUsage(clock.instant());
         return sessionService.issue(challenge.userId(), challenge.deviceId());
@@ -93,7 +105,7 @@ public class BiometricService {
         }
     }
 
-    private static boolean verify(String publicKey, byte[] challenge, String encodedSignature) {
+    static boolean verifySignature(String publicKey, byte[] challenge, String encodedSignature) {
         try {
             if (encodedSignature.contains("=")) return false;
             Signature verifier = Signature.getInstance("SHA256withECDSA");

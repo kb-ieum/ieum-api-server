@@ -8,6 +8,7 @@ import com.kbieum.backend.auth.user.Address;
 import com.kbieum.backend.auth.user.AddressRepository;
 import com.kbieum.backend.auth.user.User;
 import com.kbieum.backend.auth.user.UserRepository;
+import com.kbieum.backend.auth.user.MockGeoLocation;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import java.time.Clock;
@@ -27,6 +28,7 @@ import static org.mockito.Mockito.when;
 class SignupServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-09-08T00:00:00Z");
+    private static final MockGeoLocation MOCK_GEO_LOCATION = new MockGeoLocation(36.9055133, 129.3727583);
 
     @Test
     void signupTicket으로_주소_사용자_기기_세션을_연결한다() {
@@ -41,7 +43,7 @@ class SignupServiceTest {
         when(sessions.issue(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq("dev_1")))
                 .thenReturn(new AuthSessionService.IssuedSession("access", "refresh", Duration.ofMinutes(30)));
         SignupService service = new SignupService(tickets, users, addresses, devices, sessions,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), MOCK_GEO_LOCATION);
 
         SignupService.SignupResult result = service.signup("dev_1",
                 new SignupRequest("tk_signup", " 홍길동 ", " 경상북도 울진군 울진읍 "));
@@ -51,8 +53,8 @@ class SignupServiceTest {
         verify(addresses).save(address.capture());
         verify(users).save(user.capture());
         assertThat(address.getValue().getAddressText()).isEqualTo("경상북도 울진군 울진읍");
-        assertThat(address.getValue().getLat()).isNull();
-        assertThat(address.getValue().getLng()).isNull();
+        assertThat(address.getValue().getLat()).isEqualTo(36.9055133);
+        assertThat(address.getValue().getLng()).isEqualTo(129.3727583);
         assertThat(user.getValue().getName()).isEqualTo("홍길동");
         assertThat(user.getValue().getPhoneNumber()).isEqualTo("01011110001");
         assertThat(user.getValue().getHomeAddressId()).isEqualTo(address.getValue().getAddressId());
@@ -66,7 +68,7 @@ class SignupServiceTest {
                 new TicketStore.Entry("01011110001", OtpPurpose.LOGIN, NOW.plusSeconds(300))));
         SignupService service = new SignupService(tickets, mock(UserRepository.class),
                 mock(AddressRepository.class), mock(DeviceRepository.class), mock(AuthSessionService.class),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), MOCK_GEO_LOCATION);
 
         assertThatThrownBy(() -> service.signup("dev_1",
                 new SignupRequest("tk_login", "홍길동", "울진군")))
@@ -78,7 +80,7 @@ class SignupServiceTest {
     void 이름과_집주소는_필수다() {
         SignupService service = new SignupService(mock(TicketStore.class), mock(UserRepository.class),
                 mock(AddressRepository.class), mock(DeviceRepository.class), mock(AuthSessionService.class),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), MOCK_GEO_LOCATION);
 
         assertThatThrownBy(() -> service.signup("dev_1", new SignupRequest("tk", " ", null)))
                 .isInstanceOf(ApiException.class)

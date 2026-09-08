@@ -218,6 +218,17 @@ public interface AuthGatePort {
     void touch(String userId, String deviceId);        // 인증 성공 시각 갱신
 }
 
+/** auth 모듈이 구현. finance의 계좌 API가 세션과 account_link SMS ticket을 검증할 때 쓴다. */
+public interface AccountAccessAuthPort {
+    String authenticate(String accessToken, String deviceId);
+    void verifyAccountLinkTicket(String ticket, String authenticatedUserId);
+}
+
+/** auth 모듈이 구현. finance가 USER 엔티티를 직접 참조하지 않고 대표계좌를 연결한다. */
+public interface RepresentativeAccountPort {
+    void setRepresentativeAccount(String userId, String accountId);
+}
+
 /** schedule 모듈이 구현. VISIT-03이 같은 날 장소 있는 일정을 읽을 때. */
 public interface SchedulePort {
     List<ScheduleView> findWithAddressOn(String userId, LocalDate date);

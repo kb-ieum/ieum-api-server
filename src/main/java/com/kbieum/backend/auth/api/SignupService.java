@@ -9,6 +9,7 @@ import com.kbieum.backend.auth.user.Address;
 import com.kbieum.backend.auth.user.AddressRepository;
 import com.kbieum.backend.auth.user.User;
 import com.kbieum.backend.auth.user.UserRepository;
+import com.kbieum.backend.auth.user.MockGeoLocation;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import java.time.Clock;
@@ -27,16 +28,18 @@ public class SignupService {
     private final DeviceRepository deviceRepository;
     private final AuthSessionService sessionService;
     private final Clock clock;
+    private final MockGeoLocation mockGeoLocation;
 
     public SignupService(TicketStore ticketStore, UserRepository userRepository,
                          AddressRepository addressRepository, DeviceRepository deviceRepository,
-                         AuthSessionService sessionService, Clock clock) {
+                         AuthSessionService sessionService, Clock clock, MockGeoLocation mockGeoLocation) {
         this.ticketStore = ticketStore;
         this.userRepository = userRepository;
         this.addressRepository = addressRepository;
         this.deviceRepository = deviceRepository;
         this.sessionService = sessionService;
         this.clock = clock;
+        this.mockGeoLocation = mockGeoLocation;
     }
 
     @Transactional
@@ -54,7 +57,9 @@ public class SignupService {
         Instant now = clock.instant();
         String addressId = newId("ad_");
         String userId = newId("us_");
-        addressRepository.save(new Address(addressId, request.homeAddress().trim()));
+        Address address = new Address(addressId, request.homeAddress().trim());
+        address.recordCoordinates(mockGeoLocation.lat(), mockGeoLocation.lng());
+        addressRepository.save(address);
         userRepository.save(new User(userId, ticket.phoneNumber(), request.name().trim(), now, addressId));
         deviceRepository.save(new Device(deviceId.trim(), userId, now));
         AuthSessionService.IssuedSession session = sessionService.issue(userId, deviceId.trim());

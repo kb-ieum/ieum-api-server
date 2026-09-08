@@ -4,6 +4,7 @@ import com.kbieum.backend.nlu.catalog.ActionCatalogEntry;
 import com.kbieum.backend.nlu.catalog.ActionCatalogRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.openai.OpenAiChatModel;
@@ -75,14 +76,33 @@ public class TurnParser {
     private static TurnParseResult toDomain(RawTurnParseResult raw) {
         List<TurnParseResult.TaskCandidate> candidates = raw.taskCandidates() == null
                 ? List.of()
-                : raw.taskCandidates().stream().map(TurnParser::toDomain).toList();
+                : raw.taskCandidates().stream()
+                        .map(TurnParser::toDomainOrNull)
+                        .filter(Objects::nonNull)
+                        .toList();
         return new TurnParseResult(raw.isAnswerToQuestion(), candidates, raw.residualText(),
                 raw.safetyCategory(), raw.empathyLine());
     }
 
-    private static TurnParseResult.TaskCandidate toDomain(RawTurnParseResult.RawTaskCandidate raw) {
-        return new TurnParseResult.TaskCandidate(
-                raw.taskTypeId(), parseSlots(raw.slots()), raw.confidence(), raw.mentionOrder());
+    /**
+     * 후보 하나의 {@code slots} 파싱 실패가 턴 전체를 삼키지 않게 한다 — 3-8절 "카탈로그
+     * 밖 task_type_id는 해당 후보만 버리고 나머지는 진행"과 같은 원칙을 {@code slots}
+     * 역직렬화 실패에도 적용한다. {@code slots}는 구조화 출력 스키마상 자유 문자열이라
+     * strict 모드로 막히지 않으므로, 모델이 잘못된 JSON을 낼 수 있다.
+     *
+     * <p>이 후보만 버려도 {@code safety_category}·{@code empathy_line}·다른 후보들은 그대로
+     * 살아남는다 — 여기서 예외를 밖으로 던지면 {@link #parse}의 바깥 catch에 걸려 crisis
+     * 분류까지 잡담 폴백에 묻히게 된다.
+     */
+    private static TurnParseResult.TaskCandidate toDomainOrNull(RawTurnParseResult.RawTaskCandidate raw) {
+        try {
+            return new TurnParseResult.TaskCandidate(
+                    raw.taskTypeId(), parseSlots(raw.slots()), raw.confidence(), raw.mentionOrder());
+        } catch (Exception e) {
+            log.warn("후보의 slots 파싱 실패 — 이 후보만 버리고 나머지는 진행한다: taskTypeId={}, slots={}, error={}",
+                    raw.taskTypeId(), raw.slots(), e.toString());
+            return null;
+        }
     }
 
     @SuppressWarnings("unchecked")

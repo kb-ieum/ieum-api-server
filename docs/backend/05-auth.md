@@ -213,6 +213,8 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 
 ## 9. 구현 체크리스트
 
+- [x] 회원가입 ADDRESS에 시연용 고정 거주지 좌표 저장 (#75, 실제 지오코딩은 후속 전환)
+
 ### #46 SMS 새 기기 로그인 구현 상태
 
 - `POST /api/v1/auth/login/sms`: LOGIN ticket을 한 번 소비하고 ticket의 전화번호로 기존 사용자를 조회한다.
@@ -231,11 +233,13 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 - [ ] OTP 생성·보관(3분)·검증 + `ticket`(300초)
 - [ ] SOLAPI 동기 발송 + `502 UPSTREAM_ERROR` 변환 + **bypass-code 프로파일 분기**
 - [x] Refresh rotation + 로그아웃 `revoked_at` (#60)
-- [ ] `AuthGatePort` 구현 (5분 판정 + `last_sensitive_auth_at` 갱신)
+- [x] `AuthGatePort` 구현 (설정 기반 5분 판정 + 정확히 5분부터 재인증 요구) (#62)
+- [x] `POST /auth/step-up` PIN·생체 재인증 + credential/기기 시각 동시 갱신 (#62)
+- [x] 목적별 공용 생체 challenge 발급(60초·32바이트·1회용) (#62)
 - [ ] `ActionHandler` 구현 — `SELF_AUTH`, `PHONE_VERIFY` (`failure_mode='sync_4xx'` — 실패 시 예외)
 - [x] 생체 credential 등록·해제 + challenge 발급(60초) + Android Keystore 공개키 서명 검증 (#55)
 - [ ] 계좌 연동 2단계 동의 → `ACCOUNT_CONSENT` 2 row
-- [ ] **실패 카운트를 세지 않는지 확인** (잠금 로직이 실수로 들어가지 않았는지)
+- [x] **재인증 실패 카운트와 잠금 상태를 생성하지 않음** (#62)
 
 ---
 
