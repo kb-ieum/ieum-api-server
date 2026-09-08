@@ -1,15 +1,14 @@
 package com.kbieum.backend.schedule.life;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.contract.action.ActionOutcome;
 import com.kbieum.backend.contract.action.ActionRequest;
-import com.kbieum.backend.contract.error.ApiException;
-import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.contract.port.AddressPort;
+import com.kbieum.backend.contract.port.TaskProgressPort;
 import com.kbieum.backend.contract.value.ActionProgressId;
 import com.kbieum.backend.contract.value.ProgressId;
 import java.time.LocalDate;
@@ -32,11 +31,14 @@ class LifeScheduleCreateActionHandlerTest {
     @Mock
     private AddressPort addressPort;
 
+    @Mock
+    private TaskProgressPort taskProgressPort;
+
     private LifeScheduleCreateActionHandler handler;
 
     @BeforeEach
     void setUp() {
-        handler = new LifeScheduleCreateActionHandler(repository, addressPort);
+        handler = new LifeScheduleCreateActionHandler(repository, addressPort, taskProgressPort);
     }
 
     @Test
@@ -64,6 +66,7 @@ class LifeScheduleCreateActionHandlerTest {
                 org.mockito.ArgumentMatchers.eq(LocalTime.of(15, 30)),
                 org.mockito.ArgumentMatchers.eq("ad_hospital"));
         assertThat(id.getValue()).startsWith("sc_");
+        verify(taskProgressPort).completeStep(new ProgressId("pg_life_01"));
     }
 
     @Test
@@ -87,15 +90,28 @@ class LifeScheduleCreateActionHandlerTest {
 
         assertThat(outcome.status()).isEqualTo(ActionOutcome.Status.AWAITING_INPUT);
         assertThat(outcome.missingFields()).containsExactly("title", "date");
+        verifyNoInteractions(repository, taskProgressPort);
     }
 
     @Test
-    void 잘못된_날짜는_VALIDATION_ERROR다() {
-        assertThatThrownBy(() -> handler.complete(
-                request(Map.of("title", "병원", "date", "9월 15일"))))
-                .isInstanceOf(ApiException.class)
-                .satisfies(error -> assertThat(((ApiException) error).code())
-                        .isEqualTo(ErrorCode.VALIDATION_ERROR));
+    void 잘못된_날짜는_envelope_실패로_응답하고_단계를_완료하지않는다() {
+        ActionOutcome outcome = handler.complete(
+                request(Map.of("title", "병원", "date", "9월 15일")));
+
+        assertThat(outcome.status()).isEqualTo(ActionOutcome.Status.FAILED);
+        verifyNoInteractions(repository, taskProgressPort);
+    }
+
+    @Test
+    void 존재하지않는_장소는_envelope_실패로_응답한다() {
+        org.mockito.Mockito.when(addressPort.findById("ad_missing"))
+                .thenReturn(Optional.empty());
+
+        ActionOutcome outcome = handler.complete(request(Map.of(
+                "title", "병원", "date", "2099-09-15", "place", "ad_missing")));
+
+        assertThat(outcome.status()).isEqualTo(ActionOutcome.Status.FAILED);
+        verifyNoInteractions(repository, taskProgressPort);
     }
 
     private static ActionRequest request(Map<String, Object> fields) {

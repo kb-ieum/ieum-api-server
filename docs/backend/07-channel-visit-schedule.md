@@ -264,6 +264,9 @@ POST /reservations { step_progress_id, org_id, slot_id }   # slot_id = 시작 �
 
 ### 7-1. 등록 API가 없다
 등록은 `LIFE_01_SCHEDULE` action으로 이뤄진다(`ActionHandler` 구현체) — 음성·화면 어느 쪽으로 채우든 같다.
+일정 저장에 성공한 뒤 `TaskProgressPort.completeStep()`으로 LIFE 업무 단계를 완료한다.
+필드 형식이나 장소가 잘못된 경우 `failure_mode=envelope`에 맞춰 `FAILED` 결과로 안내하며,
+일정이나 단계 상태를 변경하지 않는다.
 
 ### 7-2. 자동 감지 (`source: "auto"`)
 계좌 연동 데이터에서 금융 일정을 감지한다:

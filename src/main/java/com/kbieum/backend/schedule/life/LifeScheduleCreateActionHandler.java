@@ -7,6 +7,7 @@ import com.kbieum.backend.contract.action.ActionRequest;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.contract.port.AddressPort;
+import com.kbieum.backend.contract.port.TaskProgressPort;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -30,6 +31,7 @@ public class LifeScheduleCreateActionHandler implements ActionHandler {
 
     private final LifeScheduleRepository repository;
     private final AddressPort addressPort;
+    private final TaskProgressPort taskProgressPort;
 
     @Override
     public ActionId supports() {
@@ -49,18 +51,27 @@ public class LifeScheduleCreateActionHandler implements ActionHandler {
                     missing);
         }
 
-        String title = requiredText(fields.get("title"), "title");
-        LocalDate date = parseDate(fields.get("date"));
-        LocalTime time = parseTime(fields.get("time"));
-        String addressId = parseAddressId(fields.get("place"));
-        String scheduleId = scheduleId(request);
+        try {
+            String title = requiredText(fields.get("title"), "title");
+            LocalDate date = parseDate(fields.get("date"));
+            LocalTime time = parseTime(fields.get("time"));
+            String addressId = parseAddressId(fields.get("place"));
+            String scheduleId = scheduleId(request);
 
-        repository.createManual(scheduleId, request.userId(), title, date, time, addressId);
-        return new ActionOutcome(
-                ActionOutcome.Status.COMPLETED,
-                COMPLETED_MESSAGE,
-                null,
-                List.of());
+            repository.createManual(scheduleId, request.userId(), title, date, time, addressId);
+            taskProgressPort.completeStep(request.progressId());
+            return new ActionOutcome(
+                    ActionOutcome.Status.COMPLETED,
+                    COMPLETED_MESSAGE,
+                    null,
+                    List.of());
+        } catch (ApiException exception) {
+            return new ActionOutcome(
+                    ActionOutcome.Status.FAILED,
+                    "일정을 등록하지 못했어요. 내용을 다시 확인해 주세요.",
+                    null,
+                    List.of());
+        }
     }
 
     private static List<String> missingFields(Map<String, Object> fields) {
