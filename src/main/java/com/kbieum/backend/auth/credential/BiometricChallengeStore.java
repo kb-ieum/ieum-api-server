@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
@@ -22,21 +23,23 @@ public class BiometricChallengeStore {
         this.clock = clock;
     }
 
-    public IssuedChallenge issue(String userId, String deviceId) {
+    public IssuedChallenge issue(String userId, String deviceId, BiometricChallengePurpose purpose) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
+        String challengeId = "ch_" + UUID.randomUUID().toString().replace("-", "");
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        entries.put(challenge, new Entry(userId, deviceId, bytes, clock.instant().plus(ttl)));
-        return new IssuedChallenge(challenge, ttl);
+        entries.put(challengeId, new Entry(userId, deviceId, purpose, bytes, clock.instant().plus(ttl)));
+        return new IssuedChallenge(challengeId, challenge, ttl);
     }
 
-    public Optional<Entry> consume(String challenge) {
-        if (challenge == null) return Optional.empty();
-        Entry entry = entries.remove(challenge);
+    public Optional<Entry> consume(String challengeId) {
+        if (challengeId == null) return Optional.empty();
+        Entry entry = entries.remove(challengeId);
         if (entry == null || !clock.instant().isBefore(entry.expiresAt())) return Optional.empty();
         return Optional.of(entry);
     }
 
-    public record IssuedChallenge(String challenge, Duration expiresIn) {}
-    public record Entry(String userId, String deviceId, byte[] bytes, Instant expiresAt) {}
+    public record IssuedChallenge(String challengeId, String challenge, Duration expiresIn) {}
+    public record Entry(String userId, String deviceId, BiometricChallengePurpose purpose,
+                        byte[] bytes, Instant expiresAt) {}
 }
