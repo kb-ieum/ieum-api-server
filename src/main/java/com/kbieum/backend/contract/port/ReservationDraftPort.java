@@ -20,6 +20,16 @@ public interface ReservationDraftPort {
     void clear(String sessionId);
 
     /**
+     * 집 좌표에서 가장 가까운 지점의 가장 빠른 연속 슬롯으로 초안을 자동 생성한다({@code source
+     * = auto_nearest}). FIN-07처럼 {@code feasible='N'}이라 클라이언트 왕복 없이 서버가 곧바로
+     * VISIT-02 초안을 만들어야 하는 진입 action이 쓴다(kb-algorithm-study/ieum-api-server#102).
+     *
+     * @return 예약 가능한 지점을 하나도 못 찾으면 empty.
+     */
+    Optional<DraftView> createFromHome(String sessionId, String taskInstanceId,
+            ProgressId stepProgressId, double homeLat, double homeLng);
+
+    /**
      * @param source {@code auto_nearest} | {@code visit03_optimized} | {@code user_selected}.
      *        ★ {@code user_selected} 초안은 VISIT-03이 다시 돌아도 <b>덮어쓰지 않는다.</b>
      * @param optimizationReason {@code source == visit03_optimized}일 때만. 그 외 null —

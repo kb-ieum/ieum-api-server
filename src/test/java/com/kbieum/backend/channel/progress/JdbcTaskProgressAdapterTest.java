@@ -43,6 +43,7 @@ class JdbcTaskProgressAdapterTest {
 
     @Test
     void 인스턴스를_만들면_모든_단계와_action이_pending으로_생성된다() {
+        seedSyntheticTwoStepTaskType();
         String instanceId = create(ActionId.FIN_07_REISSUE_APPLY);
 
         assertThat(instanceId).startsWith("ti_");
@@ -61,23 +62,26 @@ class JdbcTaskProgressAdapterTest {
                 """, Integer.class, instanceId)).isEqualTo(3);
 
         TaskProgressPort.StepView current = taskProgressPort.currentStep(instanceId);
-        assertThat(current.stepId()).isEqualTo("st_fin_07_1");
+        assertThat(current.stepId()).isEqualTo("st_test_multi_1");
         assertThat(current.stepOrder()).isEqualTo(1);
         assertThat(current.stepActionId()).isEqualTo(ActionId.FIN_07_REISSUE_APPLY);
         assertThat(current.requiredGates()).containsExactly(ActionId.SELF_AUTH);
-        assertThat(current.inPerson()).isFalse();
+        // FIN_07_REISSUE_APPLY는 V302 마이그레이션 이후 feasible='N'이라, 이 합성 1단계를
+        // 빌려 써도 inPerson=true로 계산된다(진행 메커니즘 자체는 이 테스트의 관심사가 아니다).
+        assertThat(current.inPerson()).isTrue();
         assertThat(current.expectedDurationMin()).isZero();
     }
 
     @Test
     void 두단계를_차례로_완료하면_현재단계가_이동하고_업무가_완료된다() {
+        seedSyntheticTwoStepTaskType();
         String instanceId = create(ActionId.FIN_07_REISSUE_APPLY);
         TaskProgressPort.StepView apply = taskProgressPort.currentStep(instanceId);
 
         taskProgressPort.completeStep(apply.progressId());
 
         TaskProgressPort.StepView pickup = taskProgressPort.currentStep(instanceId);
-        assertThat(pickup.stepId()).isEqualTo("st_fin_07_2");
+        assertThat(pickup.stepId()).isEqualTo("st_test_multi_2");
         assertThat(pickup.stepOrder()).isEqualTo(2);
         assertThat(pickup.stepActionId()).isEqualTo(ActionId.FIN_07_REISSUE_PICKUP);
         assertThat(pickup.requiredGates()).isEmpty();
@@ -114,6 +118,7 @@ class JdbcTaskProgressAdapterTest {
 
     @Test
     void 업무중단은_완료단계를_보존하고_남은단계를_pending으로_둔다() {
+        seedSyntheticTwoStepTaskType();
         String instanceId = create(ActionId.FIN_07_REISSUE_APPLY);
         taskProgressPort.completeStep(taskProgressPort.currentStep(instanceId).progressId());
 
@@ -208,6 +213,36 @@ class JdbcTaskProgressAdapterTest {
 
     private String create(ActionId actionId) {
         return taskProgressPort.createInstance("user-progress-test", sessionId, actionId);
+    }
+
+    /**
+     * {@code FR-S-FIN-07}이 완전대면 1단계가 되며(2026-09-08, kb-algorithm-study/ieum-spec#2)
+     * 시드에는 더 이상 2단계 이상인 {@code task_type}이 없다. 이 어댑터의 다단계 진행
+     * 처리 자체는 여전히 지원해야 하므로, 이 테스트 안에서만 쓰는 합성 2단계 task_type을
+     * 만들어 검증한다 — 실제 {@code st_fin_07_1}을 잠깐 비우고 그 action_id 2개
+     * ({@code FIN_07_REISSUE_APPLY}·{@code FIN_07_REISSUE_PICKUP}, 둘 다 지금은 실제
+     * task_step에서 미사용)를 빌려 쓴다. 클래스가 {@code @Transactional}이라 테스트가
+     * 끝나면 롤백된다.
+     */
+    private void seedSyntheticTwoStepTaskType() {
+        jdbcTemplate.update("DELETE FROM task_step_gate WHERE step_id = 'st_fin_07_1'");
+        jdbcTemplate.update("DELETE FROM task_step WHERE step_id = 'st_fin_07_1'");
+        jdbcTemplate.update("""
+                INSERT INTO task_type (task_type_id, domain, bank_name, name)
+                VALUES ('FR-TEST-MULTI', 'FIN', '국민은행', '테스트용 다단계 업무')
+                """);
+        jdbcTemplate.update("""
+                INSERT INTO task_step
+                    (step_id, task_type_id, step_order, name, precondition_step_id, action_id,
+                     physical_delivery_method, document_signature_requirement, expected_duration_min)
+                VALUES
+                    ('st_test_multi_1', 'FR-TEST-MULTI', 1, '1단계', NULL, 'FIN_07_REISSUE_APPLY',
+                     '불필요', '불필요', 0),
+                    ('st_test_multi_2', 'FR-TEST-MULTI', 2, '2단계', 'st_test_multi_1', 'FIN_07_REISSUE_PICKUP',
+                     '본인직접수령필수', '불필요', 10)
+                """);
+        jdbcTemplate.update(
+                "INSERT INTO task_step_gate (step_id, action_id) VALUES ('st_test_multi_1', 'SELF_AUTH')");
     }
 
     private int count(String table, String column, String value) {

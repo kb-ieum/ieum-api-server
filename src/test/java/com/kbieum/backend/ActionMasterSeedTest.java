@@ -10,7 +10,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 이슈 #2 완료 조건: {@code V101__action_master_seed.sql}이 게이트 6행 + 업무 단계 17행을
- * 채우고, {@code FR-S-FIN-07}만 2단계로 들어가는지 검증한다.
+ * 채우는지 검증한다. {@code FR-S-FIN-07}은 2026-09-08부터 완전대면 1단계다
+ * ({@code V302__fin07_full_in_person.sql}, kb-algorithm-study/ieum-spec#2) — 옛 실물 수령
+ * action({@code FIN_07_REISSUE_PICKUP})의 row는 {@code VIDEO_CALL}·{@code E_SIGNATURE}와
+ * 같은 이유로 미사용인 채 남아 있다.
  *
  * <p>Flyway가 Testcontainers Postgres에 실제로 시드를 넣은 결과를 본다 — SQL 파싱이 아니라
  * "docker compose down -v 후에도 데모가 복구된다"는 것 자체를 검증하는 것이다.
@@ -36,22 +39,20 @@ class ActionMasterSeedTest {
     }
 
     @Test
-    void FIN_07만_2단계로_들어간다() {
-        Integer fin07Steps = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM action_master WHERE action_id LIKE 'FIN_07_%'", Integer.class);
-
-        assertThat(fin07Steps).isEqualTo(2);
+    void FIN_07_REISSUE_APPLY는_완전대면이고_PICKUP은_미사용으로_남아있다() {
         assertThat(jdbcTemplate.queryForList(
                 "SELECT action_id FROM action_master WHERE action_id LIKE 'FIN_07_%' ORDER BY action_id",
                 String.class))
                 .containsExactly("FIN_07_REISSUE_APPLY", "FIN_07_REISSUE_PICKUP");
 
-        // 다른 FIN 업무는 전부 진입 action 1개뿐이다.
-        Integer otherFinFamilies = jdbcTemplate.queryForObject(
-                "SELECT COUNT(DISTINCT split_part(action_id, '_', 1) || '_' || split_part(action_id, '_', 2)) "
-                        + "FROM action_master WHERE family = 'TASK_STEP' AND action_id NOT LIKE 'FIN_07_%'",
-                Integer.class);
-        assertThat(otherFinFamilies).isEqualTo(15); // 17 - FIN_07 2행 = 15개 업무유형
+        var apply = jdbcTemplate.queryForMap(
+                "SELECT feasible, failure_mode FROM action_master WHERE action_id = 'FIN_07_REISSUE_APPLY'");
+        assertThat(apply).containsEntry("feasible", "N").containsEntry("failure_mode", null);
+
+        // FIN_07_REISSUE_PICKUP은 어떤 task_step에서도 더 이상 참조되지 않는다.
+        Integer pickupUsages = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM task_step WHERE action_id = 'FIN_07_REISSUE_PICKUP'", Integer.class);
+        assertThat(pickupUsages).isZero();
     }
 
     @Test

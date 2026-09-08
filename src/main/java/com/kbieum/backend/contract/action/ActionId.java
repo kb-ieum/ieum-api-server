@@ -49,9 +49,18 @@ public enum ActionId {
     FIN_05_BILLPAY,
     /** FR-S-FIN-06 자동이체 등록/변경. 필드 payee·amount·cycle, 게이트 SELF_AUTH. */
     FIN_06_AUTOPAY,
-    /** FR-S-FIN-07 통장 재발급 단계1(신청). 필드 0개, 게이트 SELF_AUTH. 완료 시 접수번호 발급. */
+    /**
+     * FR-S-FIN-07 통장 재발급 (유일한 단계). 필드 0개, 게이트 없음.
+     * {@code feasible='N'} — 완전대면 고정(2026-09-08부터, kb-algorithm-study/ieum-spec#2).
+     * 와이어에 나가지 않고 곧바로 VISIT-02 초안 생성으로 간다.
+     */
     FIN_07_REISSUE_APPLY,
-    /** FR-S-FIN-07 단계2(실물 수령). feasible='N' — 대면. 와이어에 나가지 않고 VISIT-02로 간다. */
+    /**
+     * 사용 안 함 — FR-S-FIN-07이 완전대면 1단계로 통합되며 흡수됐다(2026-09-08).
+     * row는 {@code VIDEO_CALL}·{@code E_SIGNATURE}와 같은 이유로 남겨둔다: enum은
+     * 닫힌 집합이라 값을 지우면 그 값을 아는 다른 코드(시드·DB row·과거 기록)가 깨진다.
+     * 어떤 {@code TASK_STEP}도 이 action을 참조하지 않는다.
+     */
     FIN_07_REISSUE_PICKUP,
     /** FR-S-FIN-08 상품 상담. feasible='N' — 완전대면. 필드는 예약 초안 생성 입력으로만 쓰인다. */
     FIN_08_CONSULT_PRODUCT,
