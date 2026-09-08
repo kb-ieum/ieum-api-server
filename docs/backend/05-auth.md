@@ -229,7 +229,7 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 - [x] `BCryptPasswordEncoder` 빈 + PIN 4자리 등록·로그인 (#49)
 - [ ] OTP 생성·보관(3분)·검증 + `ticket`(300초)
 - [ ] SOLAPI 동기 발송 + `502 UPSTREAM_ERROR` 변환 + **bypass-code 프로파일 분기**
-- [ ] Refresh rotation + `revoked_at`
+- [x] Refresh rotation + 로그아웃 `revoked_at` (#60)
 - [ ] `AuthGatePort` 구현 (5분 판정 + `last_sensitive_auth_at` 갱신)
 - [ ] `ActionHandler` 구현 — `SELF_AUTH`, `PHONE_VERIFY` (`failure_mode='sync_4xx'` — 실패 시 예외)
 - [x] 생체 credential 등록·해제 + challenge 발급(60초) + Android Keystore 공개키 서명 검증 (#55)
