@@ -448,7 +448,8 @@ PIN 입력 결과 같은 action 제출은 **새 메시지 row로 만들지 않�
       "confidence": 0.92,
       "created_at": "datetime",
       "mention_order": 1,
-      "task_instance_id": "ti_... | null" }
+      "task_instance_id": "ti_... | null",
+      "action_progress_id": "ap_... | null" }
   ],
   "in_progress_queue_item_id": "string | null",
 

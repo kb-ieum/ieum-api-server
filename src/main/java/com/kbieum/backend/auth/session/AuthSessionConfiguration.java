@@ -6,10 +6,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import com.kbieum.backend.auth.credential.BiometricProperties;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(AuthSessionProperties.class)
+@EnableConfigurationProperties({AuthSessionProperties.class, BiometricProperties.class})
 class AuthSessionConfiguration {
+
+    @Bean
+    BCryptPasswordEncoder bcryptPasswordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
 
     /** #46: 인증 기능 완성 후 JWT 필터와 authenticated 경계를 함께 적용한다. */
     @Bean

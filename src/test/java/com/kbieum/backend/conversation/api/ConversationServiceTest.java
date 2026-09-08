@@ -51,6 +51,10 @@ import static org.mockito.Mockito.when;
  * 영속되는지, 발화 접수·턴 완료 시점에 {@code CONVERSATION_MESSAGE}가 기록되는지,
  * {@code buildEnvelope}이 최근 대화 이력을 LLM 파싱 요청에 실어 보내는지.
  *
+ * <p>이슈 #50 완료 조건도 여기서 함께 검증한다: 업무가 진행중인 동안 잡담 등 관련 없는
+ * 응답에도 그 업무의 {@code action_progress_id}가 계속 {@code context}에 실리는지, 턴 처리
+ * 중 예외가 나도 {@code FAILED} 상태로 이력에 남는지.
+ *
  * <p>외부 경계({@link TurnParser}·{@link ActionCatalogRepository}·{@link SttPostprocessor}·
  * {@link TtsService}·{@link ConversationMessageService})만 목으로 세우고,
  * {@link TaskQueueOrchestrator}·{@link ActionDispatcher}·{@link TurnResultRegistry}·
@@ -166,6 +170,28 @@ class ConversationServiceTest {
     }
 
     @Test
+    void 업무가_진행중이면_관련없는_잡담_턴에도_같은_action_progress_id가_context에_실린다() {
+        Session session = sessionStore.create("dev_1");
+        when(catalogRepository.findEntryActionCatalog()).thenReturn(List.of(
+                new ActionCatalogEntry("FR-S-FIN-04", "FIN_04_TRANSFER", "FIN", "송금",
+                        List.of("수취인", "금액"), List.of())));
+        when(taskProgressPort.createInstance(any(), any(), any())).thenReturn("ti_1");
+        when(turnParser.parse(any()))
+                .thenReturn(new TurnParseResult(null,
+                        List.of(new TurnParseResult.TaskCandidate("FR-S-FIN-04", Map.of("수취인", "딸"), 0.9, 1)),
+                        null, TurnParseResult.SafetyCategory.NORMAL, "네, 도와드릴게요."))
+                .thenReturn(new TurnParseResult(null, List.of(), "오늘 날씨 좋네요",
+                        TurnParseResult.SafetyCategory.NORMAL, null));
+
+        Envelope first = service.buildEnvelope(session, "딸한테 송금해줘"); // 승격됨(디스패치는 EXECUTION_ERROR로 폴백하지만 context는 채워짐)
+        Envelope second = service.buildEnvelope(session, "오늘 날씨 어때"); // ★ 업무와 무관한 잡담
+
+        assertThat(first.context()).isNotNull();
+        // ★ 이슈 #50 — 이전에는 이 경로가 항상 context: null이라 앱이 진행중 업무 화면을 잘못 닫을 수 있었다.
+        assertThat(second.context()).isEqualTo(first.context());
+    }
+
+    @Test
     void accept은_요청을_접수하고_처리가_끝나면_poll이_ready를_돌려준다() throws InterruptedException {
         when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(), "안녕",
                 TurnParseResult.SafetyCategory.NORMAL, null));
@@ -196,6 +222,19 @@ class ConversationServiceTest {
                 eq(accepted.sessionId()), eq(1), eq("안녕하세요"), eq(null), eq(null), any());
         verify(conversationMessageService).recordAssistantUtterance(
                 eq(accepted.sessionId()), eq(1), eq(ResponseTemplates.GREETING), eq(MessageStatus.READY), eq(null), any(), any());
+    }
+
+    @Test
+    void 턴_처리_중_예외가_나도_안전한_응답과_함께_FAILED_상태로_이력에_남는다() throws InterruptedException {
+        when(turnParser.parse(any())).thenThrow(new RuntimeException("LLM 연동 장애 시뮬레이션"));
+
+        MessageAcceptedResponse accepted = service.accept("dev_1", new MessageRequest("송금해줘", null));
+        TurnPollResponse result = awaitReady(accepted.requestId());
+
+        assertThat(result.status()).isEqualTo(TurnPollResponse.Status.READY);
+        assertThat(result.message()).isEqualTo(ResponseTemplates.EXECUTION_ERROR);
+        verify(conversationMessageService).recordAssistantUtterance(
+                eq(accepted.sessionId()), eq(1), eq(ResponseTemplates.EXECUTION_ERROR), eq(MessageStatus.FAILED), eq(null), any(), any());
     }
 
     @Test

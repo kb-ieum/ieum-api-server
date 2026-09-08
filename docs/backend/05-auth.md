@@ -227,13 +227,13 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 - [x] `JwtAuthenticationFilter` — JJWT 검증 + `X-Device-Id` 검증
 - [ ] JWT 필터를 Security 체인에 등록하고 서블릿 필터 중복 등록 방지
 - [ ] 전체 인증 흐름에서 Access Token·X-Device-Id·SecurityContext·공통 401 통합 검증
-- [ ] `BCryptPasswordEncoder` 빈
+- [x] `BCryptPasswordEncoder` 빈 + PIN 4자리 등록·로그인 (#49)
 - [ ] OTP 생성·보관(3분)·검증 + `ticket`(300초)
 - [ ] SOLAPI 동기 발송 + `502 UPSTREAM_ERROR` 변환 + **bypass-code 프로파일 분기**
-- [ ] Refresh rotation + `revoked_at`
+- [x] Refresh rotation + 로그아웃 `revoked_at` (#60)
 - [ ] `AuthGatePort` 구현 (5분 판정 + `last_sensitive_auth_at` 갱신)
 - [ ] `ActionHandler` 구현 — `SELF_AUTH`, `PHONE_VERIFY` (`failure_mode='sync_4xx'` — 실패 시 예외)
-- [ ] 생체 challenge 발급(60초) + Android Keystore 공개키 서명 검증
+- [x] 생체 credential 등록·해제 + challenge 발급(60초) + Android Keystore 공개키 서명 검증 (#55)
 - [ ] 계좌 연동 2단계 동의 → `ACCOUNT_CONSENT` 2 row
 - [ ] **실패 카운트를 세지 않는지 확인** (잠금 로직이 실수로 들어가지 않았는지)
 
