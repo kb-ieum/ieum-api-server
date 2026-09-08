@@ -133,6 +133,30 @@ public class ReservationDraftService implements ReservationDraftPort {
         draftsByUser.put(userId, replaceSelection(current, organization, next));
     }
 
+    public ReservationDraft applyOptimization(
+            String userId,
+            ReservationQueryRepository.OrganizationView organization,
+            OrganizationSlot slot,
+            String reason,
+            boolean timeEstimated
+    ) {
+        ReservationDraft current = requireDraft(userId);
+        if ("user_selected".equals(current.source())) {
+            return current;
+        }
+        ReservationDraft optimized = new ReservationDraft(
+                current.userId(), current.sessionId(), current.taskInstanceId(), current.stepProgressId(),
+                current.businessType(), current.businessName(), current.expectedDurationMin(),
+                current.receiptNumber(), current.originLat(), current.originLng(), organization.orgId(),
+                organization.name(), organization.address(), organization.lat(), organization.lng(),
+                (int) Math.round(distanceM(current.originLat(), current.originLng(),
+                        organization.lat(), organization.lng())),
+                slot.slotId(), visitDatetime(slot), "visit03_optimized", reason, timeEstimated
+        );
+        draftsByUser.put(userId, optimized);
+        return optimized;
+    }
+
     @Override
     public void clear(String sessionId) {
         String userId = usersBySession.remove(sessionId);

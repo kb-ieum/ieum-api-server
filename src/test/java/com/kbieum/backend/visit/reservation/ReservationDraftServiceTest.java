@@ -96,6 +96,24 @@ class ReservationDraftServiceTest {
         assertThat(service.findByUser("user_1").orElseThrow().slotId()).isEqualTo("sl_1");
     }
 
+    @Test
+    void 방문최적화_결과를_초안에_반영한다() {
+        prepareLoanDraft();
+        var optimizedOrganization = new ReservationQueryRepository.OrganizationView(
+                "org_near_hospital", "병원 인근 지점", "병원 인근 주소", 37.01, 127.01);
+        OrganizationSlot optimizedSlot = slot("sl_optimized", "org_near_hospital", 15, 30, 2);
+
+        ReservationDraft optimized = service.applyOptimization(
+                "user_1", optimizedOrganization, optimizedSlot,
+                "화요일에 병원 가시는 길에 있어서요", true);
+
+        assertThat(optimized.orgId()).isEqualTo("org_near_hospital");
+        assertThat(optimized.slotId()).isEqualTo("sl_optimized");
+        assertThat(optimized.source()).isEqualTo("visit03_optimized");
+        assertThat(optimized.optimizationReason()).isEqualTo("화요일에 병원 가시는 길에 있어서요");
+        assertThat(optimized.timeEstimated()).isTrue();
+    }
+
     private void prepareLoanDraft() {
         when(repository.findDraftContext("ti_1", "pg_1"))
                 .thenReturn(new ReservationQueryRepository.DraftContext(
