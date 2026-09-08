@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import com.kbieum.backend.visit.organization.OrganizationService;
+import com.kbieum.backend.visit.organization.BranchSearchContextStore;
 import com.kbieum.backend.visit.organization.OrganizationBranch;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.security.Principal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,6 +23,12 @@ class BranchControllerTest {
 
     @Mock
     private OrganizationService organizationService;
+
+    @Mock
+    private BranchSearchContextStore branchSearchContextStore;
+
+    @Mock
+    private Principal principal;
 
     @InjectMocks
     private BranchController branchController;
@@ -53,18 +61,22 @@ class BranchControllerTest {
         when(organizationService.findBranches(36.99, 129.40, date))
                 .thenReturn(List.of(new OrganizationService.BranchDistance(branch, 820)));
 
-        BranchListResponse response = branchController.getBranches(36.99, 129.40, date);
+        when(principal.getName()).thenReturn("user_1");
+        BranchListResponse response = branchController.getBranches(principal, 36.99, 129.40, date);
 
         assertThat(response.distanceOrigin()).isEqualTo("device");
         assertThat(response.branches()).containsExactly(new BranchListResponse.BranchItem(
                 "org_1", "울진지점", "울진 주소", 36.99, 129.40,
                 820, "걸어서 10분", true, "이 날 예약 가능", "평일 09:00~16:00"));
+        org.mockito.Mockito.verify(branchSearchContextStore)
+                .remember("user_1", 36.99, 129.40,
+                        List.of(new OrganizationService.BranchDistance(branch, 820)));
     }
 
     @Test
     void 좌표범위를_벗어나면_검증오류다() {
         assertThatThrownBy(() -> branchController.getBranches(
-                91.0, 129.40, LocalDate.of(2026, 9, 15)))
+                principal, 91.0, 129.40, LocalDate.of(2026, 9, 15)))
                 .isInstanceOf(com.kbieum.backend.contract.error.ApiException.class);
     }
 }

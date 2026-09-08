@@ -2,6 +2,8 @@ package com.kbieum.backend.visit.api;
 
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.visit.organization.OrganizationService;
+import com.kbieum.backend.visit.organization.BranchSearchContextStore;
+import java.security.Principal;
 import java.time.LocalDate;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -20,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class BranchController {
 
     private final OrganizationService organizationService;
+    private final BranchSearchContextStore branchSearchContextStore;
 
     @GetMapping
     public BranchListResponse getBranches(
+            Principal principal,
             @RequestParam Double lat,
             @RequestParam Double lng,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
@@ -32,7 +36,18 @@ public class BranchController {
             throw new ApiException(com.kbieum.backend.contract.error.ErrorCode.VALIDATION_ERROR,
                     "유효한 lat, lng가 필요합니다");
         }
-        return BranchListResponse.from(organizationService.findBranches(lat, lng, date));
+        String userId = requireUserId(principal);
+        var branches = organizationService.findBranches(lat, lng, date);
+        branchSearchContextStore.remember(userId, lat, lng, branches);
+        return BranchListResponse.from(branches);
+    }
+
+    private static String requireUserId(Principal principal) {
+        if (principal == null || principal.getName() == null || principal.getName().isBlank()) {
+            throw new ApiException(com.kbieum.backend.contract.error.ErrorCode.TOKEN_EXPIRED,
+                    "인증 사용자 정보가 없습니다");
+        }
+        return principal.getName();
     }
 
     @GetMapping("/{orgId}/slots")
