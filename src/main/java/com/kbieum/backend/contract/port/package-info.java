@@ -5,7 +5,8 @@
  * {@code AuthGatePort}(auth 구현) · {@code SchedulePort}(schedule 구현) ·
  * {@code ReservationDraftPort}(visit 구현) · {@code ChannelEvaluationPort}(channel 구현) ·
  * {@code AccountAccessAuthPort}(auth 구현) ·
- * {@code RepresentativeAccountPort}(auth 구현) · {@code HomeLocationPort}(auth 구현)
+ * {@code RepresentativeAccountPort}(auth 구현) · {@code HomeLocationPort}(auth 구현) ·
+ * {@code AccountLinkedPort}(finance 구현)
  *
  * <p>⚠️ <b>가장 흔한 사고가 R1 위반이다</b> — "이 값 하나만 바로 읽으면 되는데" 하고 다른
  * 모듈의 서비스를 직접 주입하는 것. <b>포트를 하나 추가하는 비용은 30분이고, 어기는 비용은

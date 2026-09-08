@@ -37,14 +37,15 @@ class PinControllerTest {
     @Test
     void PIN_로그인은_공통_세션_응답을_반환한다() throws Exception {
         when(service.login("dev_1", new PinRequest("1234"))).thenReturn(
-                new AuthSessionService.IssuedSession("access", "refresh", Duration.ofMinutes(30)));
+                new LoginResult(new AuthSessionService.IssuedSession(
+                        "access", "refresh", Duration.ofMinutes(30)), true));
         mvc.perform(post("/api/v1/auth/login/pin").header("X-Device-Id", "dev_1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"pin\":\"1234\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.access_token").value("access"))
                 .andExpect(jsonPath("$.refresh_token").value("refresh"))
                 .andExpect(jsonPath("$.access_expires_in").value(1800))
-                .andExpect(jsonPath("$.account_linked").value(false));
+                .andExpect(jsonPath("$.account_linked").value(true));
     }
 
     @Test

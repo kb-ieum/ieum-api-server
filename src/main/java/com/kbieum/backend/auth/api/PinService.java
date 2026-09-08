@@ -9,6 +9,7 @@ import com.kbieum.backend.auth.session.AuthSessionService;
 import com.kbieum.backend.auth.session.AuthenticatedUser;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
+import com.kbieum.backend.contract.port.AccountLinkedPort;
 import java.time.Clock;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -25,6 +26,7 @@ public class PinService {
     private final AuthCredentialRepository credentialRepository;
     private final DeviceRepository deviceRepository;
     private final AuthSessionService sessionService;
+    private final AccountLinkedPort accountLinkedPort;
     private final BCryptPasswordEncoder passwordEncoder;
     private final Clock clock;
 
@@ -40,7 +42,7 @@ public class PinService {
     }
 
     @Transactional
-    public AuthSessionService.IssuedSession login(String deviceId, PinRequest request) {
+    public LoginResult login(String deviceId, PinRequest request) {
         String pin = validateRequest(deviceId, request);
         String normalizedDeviceId = deviceId.trim();
         Device device = deviceRepository.findById(normalizedDeviceId)
@@ -52,7 +54,8 @@ public class PinService {
             throw new ApiException(ErrorCode.AUTH_FAILED, "PIN이 일치하지 않습니다");
         }
         credential.recordUsage(clock.instant());
-        return sessionService.issue(device.getUserId(), normalizedDeviceId);
+        AuthSessionService.IssuedSession session = sessionService.issue(device.getUserId(), normalizedDeviceId);
+        return new LoginResult(session, accountLinkedPort.isLinked(device.getUserId()));
     }
 
     private static String validateRequest(String deviceId, PinRequest request) {

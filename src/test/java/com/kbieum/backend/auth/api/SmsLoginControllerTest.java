@@ -20,7 +20,8 @@ class SmsLoginControllerTest {
     @Test
     void 로그인_요청과_응답이_API_계약을_따른다() throws Exception {
         when(service.login("dev_1", new SmsLoginRequest("tk_login"))).thenReturn(
-                new AuthSessionService.IssuedSession("access", "refresh", Duration.ofMinutes(30)));
+                new LoginResult(new AuthSessionService.IssuedSession(
+                        "access", "refresh", Duration.ofMinutes(30)), true));
         mvc.perform(post("/api/v1/auth/login/sms").header("X-Device-Id", "dev_1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"ticket\":\"tk_login\"}"))
                 .andExpect(status().isOk())
@@ -28,7 +29,7 @@ class SmsLoginControllerTest {
                 .andExpect(jsonPath("$.refresh_token").value("refresh"))
                 .andExpect(jsonPath("$.access_expires_in").value(1800))
                 .andExpect(jsonPath("$.next_step").value("PIN_SETUP"))
-                .andExpect(jsonPath("$.account_linked").value(false));
+                .andExpect(jsonPath("$.account_linked").value(true));
         verify(service).login("dev_1", new SmsLoginRequest("tk_login"));
     }
 

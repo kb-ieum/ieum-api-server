@@ -25,8 +25,8 @@ public class SmsLoginController {
     public SmsLoginResponse login(
             @RequestHeader(value = "X-Device-Id", required = false) String deviceId,
             @RequestBody(required = false) SmsLoginRequest request) {
-        // TODO(finance): 계좌 연동 조회 포트 연결 전까지 합의된 임시 응답 false를 반환한다.
-        return SmsLoginResponse.from(service.login(deviceId, request), false);
+        LoginResult result = service.login(deviceId, request);
+        return SmsLoginResponse.from(result.session(), result.accountLinked());
     }
 
     @ExceptionHandler(ApiException.class)
