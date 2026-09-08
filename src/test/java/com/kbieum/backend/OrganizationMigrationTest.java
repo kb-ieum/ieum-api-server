@@ -39,6 +39,28 @@ class OrganizationMigrationTest {
     }
 
     @Test
+    void 울진지점의_주간일정이_월요일0부터_금요일4까지_시드된다() {
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM org_weekly_schedule
+                WHERE org_id = 'org_1'
+                  AND day_of_week BETWEEN 0 AND 4
+                  AND start_time = '09:00'
+                  AND end_time = '16:00'
+                  AND assigned_staff_count = 2
+                  AND slot_unit_minutes = 30
+                  AND capacity_per_slot = 2
+                """, Integer.class)).isEqualTo(5);
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT day_of_week
+                FROM org_weekly_schedule
+                WHERE org_id = 'org_1'
+                ORDER BY day_of_week
+                """, Integer.class)).containsExactly(0, 1, 2, 3, 4);
+    }
+
+    @Test
     void 지점과_예약슬롯_테이블이_명세의_관계로_연결된다() {
         jdbcTemplate.update("""
                 INSERT INTO place (place_id, name, address, lat, lng)
