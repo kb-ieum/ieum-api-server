@@ -94,6 +94,38 @@ public class ReservationDraftService implements ReservationDraftPort {
         return changed;
     }
 
+    public ReservationDraft selectOrganization(
+            String userId,
+            String sessionId,
+            String taskInstanceId,
+            ProgressId stepProgressId,
+            String orgId,
+            double originLat,
+            double originLng
+    ) {
+        ReservationQueryRepository.DraftContext context =
+                repository.findDraftContext(taskInstanceId, stepProgressId.value());
+        if (!context.userId().equals(userId) || !context.sessionId().equals(sessionId)) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "예약할 대면 단계를 찾을 수 없습니다");
+        }
+
+        ReservationQueryRepository.OrganizationView organization = repository.findOrganization(orgId);
+        OrganizationSlot slot = earliestAvailable(orgId, requiredSlotCount(context.expectedDurationMin()))
+                .orElseThrow(() -> new ApiException(ErrorCode.SLOT_UNAVAILABLE,
+                        "선택한 지점에 연속으로 예약 가능한 시간이 없습니다"));
+        ReservationDraft selected = new ReservationDraft(
+                context.userId(), sessionId, taskInstanceId, stepProgressId.value(),
+                context.businessType(), context.businessName(), context.expectedDurationMin(), null,
+                originLat, originLng, organization.orgId(), organization.name(), organization.address(),
+                organization.lat(), organization.lng(),
+                (int) Math.round(distanceM(originLat, originLng, organization.lat(), organization.lng())),
+                slot.slotId(), visitDatetime(slot), "user_selected", null, false
+        );
+        draftsByUser.put(userId, selected);
+        usersBySession.put(sessionId, userId);
+        return selected;
+    }
+
     public ReservationDraft changeSlot(String userId, String slotId) {
         ReservationDraft current = requireDraft(userId);
         OrganizationSlot requested = repository.findSlot(slotId);

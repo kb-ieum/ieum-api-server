@@ -82,6 +82,28 @@ class ReservationDraftServiceTest {
     }
 
     @Test
+    void 초안이_없어도_사용자가_고른_지점으로_초안을_만든다() {
+        when(repository.findDraftContext("ti_1", "pg_1"))
+                .thenReturn(new ReservationQueryRepository.DraftContext(
+                        "user_1", "cs_1", "FR-S-FIN-09", "대출 상담 예약", 45));
+        when(repository.findOrganization("org_1")).thenReturn(
+                new ReservationQueryRepository.OrganizationView(
+                        "org_1", "울진지점", "울진 주소", 37.001, 127.001));
+        when(repository.findSlotsFrom("org_1", LocalDate.of(2026, 9, 8)))
+                .thenReturn(List.of(slot("sl_1", "org_1", 9, 0, 2),
+                        slot("sl_2", "org_1", 9, 30, 2)));
+
+        ReservationDraft draft = service.selectOrganization(
+                "user_1", "cs_1", "ti_1", new ProgressId("pg_1"),
+                "org_1", 37.0, 127.0);
+
+        assertThat(draft.orgId()).isEqualTo("org_1");
+        assertThat(draft.slotId()).isEqualTo("sl_1");
+        assertThat(draft.source()).isEqualTo("user_selected");
+        assertThat(service.get("cs_1")).isPresent();
+    }
+
+    @Test
     void 사용자가_고른_시작슬롯의_뒤칸이_차있으면_초안을_바꾸지않는다() {
         prepareLoanDraft();
         OrganizationSlot selected = slot("sl_3", "org_1", 10, 0, 1);
