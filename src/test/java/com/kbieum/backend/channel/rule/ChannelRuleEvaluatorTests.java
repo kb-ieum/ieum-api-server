@@ -44,11 +44,15 @@ class ChannelRuleEvaluatorTests {
     }
 
     @Test
-    void 통장재발급은_혼합형이며_순서대로_신청후_수령만_방문한다() {
+    void 혼합형_업무는_대면_단계만_방문하고_비대면_단계도_순서대로_추적한다() {
+        // FR-S-FIN-07은 2026-09-08부터 완전대면 1단계로 바뀌어(kb-algorithm-study/ieum-spec#2)
+        // 더 이상 혼합형의 실제 사례가 아니다. 이 테스트는 혼합형 판정 로직 자체(대면 단계만
+        // 골라 방문, 비대면 단계는 선행조건 순으로 추적)를 여전히 검증해야 하므로 예외
+        // 집합에 없는 임의의 task_type_id를 쓴다.
         var apply = remoteStep("apply", 1, null, action(ActionId.FIN_07_REISSUE_APPLY, true), List.of(selfAuth()));
         var pickup = step("pickup", 2, "apply", action(ActionId.FIN_07_REISSUE_PICKUP, false),
                 List.of(), Delivery.IN_PERSON_REQUIRED, Signature.NOT_REQUIRED);
-        var result = evaluator.evaluate(new ChannelTask("FR-S-FIN-07", Domain.FIN, List.of(pickup, apply))).orElseThrow();
+        var result = evaluator.evaluate(new ChannelTask("FR-S-FIN-90", Domain.FIN, List.of(pickup, apply))).orElseThrow();
         assertThat(result.verdict()).isEqualTo(Verdict.MIXED);
         assertThat(result.difficulty()).isEqualTo(2);
         assertThat(result.steps()).extracting(it -> it.step().id()).containsExactly("apply", "pickup");
@@ -58,8 +62,9 @@ class ChannelRuleEvaluatorTests {
     }
 
     @ParameterizedTest
-    @CsvSource({"FR-S-FIN-08,FIN_08_CONSULT_PRODUCT", "FR-S-FIN-09,FIN_09_CONSULT_LOAN", "FR-S-FIN-10,FIN_10_CONSULT_GENERAL"})
-    void 상담은_action이_비대면가능해도_각_단계를_대면으로_고정한다(String type, ActionId actionId) {
+    @CsvSource({"FR-S-FIN-07,FIN_07_REISSUE_APPLY", "FR-S-FIN-08,FIN_08_CONSULT_PRODUCT",
+            "FR-S-FIN-09,FIN_09_CONSULT_LOAN", "FR-S-FIN-10,FIN_10_CONSULT_GENERAL"})
+    void 완전대면_고정_업무는_action이_비대면가능해도_각_단계를_대면으로_고정한다(String type, ActionId actionId) {
         var task = new ChannelTask(type, Domain.FIN, List.of(remoteStep("consult", 1, null,
                 action(actionId, true), List.of())));
         var result = evaluator.evaluate(task).orElseThrow();
@@ -76,7 +81,7 @@ class ChannelRuleEvaluatorTests {
         var unsupported = remoteStep("s", 1, null, action, List.of());
         for (var entry : List.of(new Object[]{signature, Reason.PHYSICAL_SIGNATURE},
                 new Object[]{delivery, Reason.PHYSICAL_PICKUP}, new Object[]{unsupported, Reason.UNSUPPORTED_ACTION})) {
-            var result = evaluator.evaluate(new ChannelTask("FR-S-FIN-07", Domain.FIN, List.of((Step) entry[0]))).orElseThrow();
+            var result = evaluator.evaluate(new ChannelTask("FR-S-FIN-90", Domain.FIN, List.of((Step) entry[0]))).orElseThrow();
             assertThat(result.steps().getFirst().reason()).isEqualTo(entry[1]);
             assertThat(result.verdict()).isEqualTo(Verdict.FULLY_IN_PERSON);
         }
@@ -102,7 +107,7 @@ class ChannelRuleEvaluatorTests {
         var inPerson = remoteStep("visit", 1, null, action(ActionId.FIN_07_REISSUE_PICKUP, false), List.of());
         var independent = remoteStep("remote", 2, null, action(ActionId.FIN_07_REISSUE_APPLY, true), List.of());
         var dependent = remoteStep("later", 3, "visit", action(ActionId.FIN_07_REISSUE_APPLY, true), List.of());
-        var result = evaluator.evaluate(new ChannelTask("FR-S-FIN-07", Domain.FIN, List.of(dependent, independent, inPerson))).orElseThrow();
+        var result = evaluator.evaluate(new ChannelTask("FR-S-FIN-90", Domain.FIN, List.of(dependent, independent, inPerson))).orElseThrow();
         assertThat(result.readyRemoteSteps(Set.of())).extracting(it -> it.step().id()).containsExactly("remote");
         assertThat(result.readyRemoteSteps(Set.of("visit", "remote"))).extracting(it -> it.step().id()).containsExactly("later");
     }

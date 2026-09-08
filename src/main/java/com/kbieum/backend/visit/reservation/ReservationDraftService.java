@@ -41,7 +41,8 @@ public class ReservationDraftService implements ReservationDraftPort {
         usersBySession.put(sessionId, context.userId());
     }
 
-    public Optional<ReservationDraft> createFromHome(
+    @Override
+    public Optional<DraftView> createFromHome(
             String sessionId,
             String taskInstanceId,
             ProgressId stepProgressId,
@@ -65,7 +66,8 @@ public class ReservationDraftService implements ReservationDraftPort {
                 .map(draft -> {
                     draftsByUser.put(draft.userId(), draft);
                     usersBySession.put(sessionId, draft.userId());
-                    return draft;
+                    return new DraftView(draft.orgId(), draft.slotId(), draft.visitDatetime(),
+                            draft.source(), draft.optimizationReason(), draft.timeEstimated());
                 });
     }
 

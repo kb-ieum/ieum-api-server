@@ -24,7 +24,8 @@ class ActionCatalogRepositoryTest {
     void task_type당_한_행만_들어간다() {
         List<ActionCatalogEntry> catalog = repository.findEntryActionCatalog();
 
-        // 시드된 16개 task_type(FIN 14 + LIFE 2) 그대로 — FIN_07처럼 2단계인 업무도 1행뿐이다.
+        // 시드된 16개 task_type(FIN 14 + LIFE 2) 그대로 — 모든 업무가 1단계다
+        // (FR-S-FIN-07도 2026-09-08부터, kb-algorithm-study/ieum-spec#2).
         assertThat(catalog).hasSize(16);
         assertThat(catalog).extracting(ActionCatalogEntry::taskTypeId).doesNotHaveDuplicates();
         assertThat(catalog).extracting(ActionCatalogEntry::actionId).doesNotHaveDuplicates();

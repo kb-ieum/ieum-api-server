@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
+import com.kbieum.backend.contract.port.ReservationDraftPort.DraftView;
 import com.kbieum.backend.contract.value.ProgressId;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
 import com.kbieum.backend.visit.organization.SlotAvailabilityService;
@@ -56,7 +57,7 @@ class ReservationDraftServiceTest {
                 .thenReturn(List.of(slot("sl_1", "org_near", 9, 0, 2),
                         slot("sl_2", "org_near", 9, 30, 1)));
 
-        ReservationDraft draft = service.createFromHome(
+        DraftView draft = service.createFromHome(
                 "cs_1", "ti_1", new ProgressId("pg_1"), 37.0, 127.0).orElseThrow();
 
         assertThat(draft.orgId()).isEqualTo("org_near");

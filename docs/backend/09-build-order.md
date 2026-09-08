@@ -84,26 +84,32 @@ A: TurnResumePort → 대화 응답 → 폴링 → TTS
 - [ ] `TRANSACTION.idempotency_key` 중복 시도가 막히는지
 - [ ] `TASK_INSTANCE`가 `completed`가 되는지
 
-### 통합 ② — FIN-07 통장 재발급 2단계 + 예약
+### 통합 ② — FIN-07 통장 재발급(완전대면 1단계) + 예약
 
-**프로토콜 전체(다단계 전환·예약 생애주기·최대 선처리)가 드러나는 유일한 시나리오.**
+**예약 생애주기(초안 → 최적화 → 확정)가 드러나는 시나리오.** 2026-09-08 팀 결정으로
+원격 신청 단계를 없애 완전대면 1단계가 됐다 — 다단계 전환·최대 선처리는 더 이상 이
+시나리오로 시연되지 않는다 (`kb-algorithm-study/ieum-spec#2`, `backend/10-channel-visit-rules.md` 1-5·1-7절).
 
 ```
-A: "통장을 잃어버려서" → FIN-07 파싱
-B: CHN-01 → 혼합형, 단계1 비대면 / 단계2 대면
-C: 단계1 SELF_AUTH → 접수번호 발급
-B: 단계1 completed → VISIT-02 초안 → VISIT-03 최적화
-A: S-VISIT-PACKAGE 안내 (★"대면이 필요합니다"를 먼저 말하지 않는지)
-B: GET /reservations/draft → POST /reservations → 슬롯 −1 + 단계2 completed
+A: "통장을 잃어버려서" → FIN-07 파싱 → "재발급 도와드릴까요?" 확인
+B: CHN-01 → 완전대면(1-5절 예외, FIN_08~10과 동일) → VISIT-02 초안 자동 생성 → VISIT-03 최적화
+A: RESERVATION_DRAFT_READY 안내 (지점·시간 제시)
+B: GET /reservations/draft → POST /reservations → 슬롯 −1 + 단계 completed
 ```
+
+★ 진입 action(`FIN_07_REISSUE_APPLY`)의 실제 구현은
+`finance.reissue.ReissueActionHandler`(이슈 #102) — 필드·게이트 없이 디스패치되는 즉시
+`HomeLocationPort`로 집 좌표를 읽고 `ReservationDraftPort.createFromHome`으로 초안을
+자동 생성해 `RESERVATION_DRAFT_READY`를 돌려준다. 단계 완료는 위 표대로 예약 확정
+시점(`ReservationService.confirm`)에만 일어난다.
 
 **완료 기준**:
-- [ ] **"대면이 필요합니다"가 먼저 나오지 않는지** (최대 선처리)
-- [ ] 접수번호가 발급되고 `S-VISIT-PACKAGE`에 표시되는지
+- [ ] "재발급 도와드릴까요?" 확인 없이 곧바로 예약이 잡히지 않는지
+- [ ] `FIN_07_REISSUE_APPLY`가 `feasible='N'`이라 클라이언트에 내려가지 않는지
 - [ ] 병원 일정이 있을 때 초안이 **B지점으로 갱신**되고 `optimization_reason`이 채워지는지
 - [ ] 병원 일정에 시각이 없어 `time_estimated: true`가 오는지
 - [ ] **`POST /reservations`에서만** 슬롯이 차감되는지 (그 전엔 안 줄어드는지)
-- [ ] 대면 단계가 예약 확정 시 `completed`가 되는지
+- [ ] 단계가 예약 확정 시 `completed`가 되는지
 - [ ] 취소 시 슬롯이 복원되는지
 
 ### action 모델 검증
