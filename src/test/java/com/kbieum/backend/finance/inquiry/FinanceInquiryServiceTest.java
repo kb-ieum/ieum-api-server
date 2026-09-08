@@ -18,6 +18,11 @@ import com.kbieum.backend.finance.account.AccountConsentRepository;
 import com.kbieum.backend.finance.account.AccountRepository;
 import com.kbieum.backend.finance.account.ConsentStatus;
 import com.kbieum.backend.finance.account.ConsentType;
+import com.kbieum.backend.finance.account.Card;
+import com.kbieum.backend.finance.account.CardRepository;
+import com.kbieum.backend.finance.account.CardTransactionRepository;
+import com.kbieum.backend.finance.account.InsurancePolicy;
+import com.kbieum.backend.finance.account.InsurancePolicyRepository;
 import com.kbieum.backend.finance.transfer.FinancialTransactionRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -34,10 +39,13 @@ class FinanceInquiryServiceTest {
     private final AccountRepository accounts = mock(AccountRepository.class);
     private final AccountConsentRepository consents = mock(AccountConsentRepository.class);
     private final FinancialTransactionRepository transactions = mock(FinancialTransactionRepository.class);
+    private final CardRepository cards = mock(CardRepository.class);
+    private final CardTransactionRepository cardTransactions = mock(CardTransactionRepository.class);
+    private final InsurancePolicyRepository insurances = mock(InsurancePolicyRepository.class);
     private final AccountAccessAuthPort accessAuth = mock(AccountAccessAuthPort.class);
     private final AuthGatePort authGate = mock(AuthGatePort.class);
     private final FinanceInquiryService service = new FinanceInquiryService(
-            accounts, consents, transactions, accessAuth, authGate,
+            accounts, consents, transactions, cards, cardTransactions, insurances, accessAuth, authGate,
             new FinanceInquiryProperties(30), Clock.fixed(NOW, ZoneOffset.UTC));
     private final Account account = new Account("ac_1", "us_1", "co_i", "국민은행",
             "1234-**-****56", "입출금", new BigDecimal("320000"), true, NOW, NOW);
@@ -121,6 +129,42 @@ class FinanceInquiryServiceTest {
         when(accounts.findByAccountIdAndUserId("ac_other", "us_1")).thenReturn(Optional.empty());
         assertError(ErrorCode.NOT_FOUND, () -> service.findTransactions(
                 "Bearer access", "dev_1", "ac_other", null, null));
+    }
+
+    @Test
+    void 사용자_카드만_조회하고_KST_현재월_사용액을_집계한다() {
+        Card card = mock(Card.class);
+        when(card.getCardId()).thenReturn("cd_1");
+        when(cards.findAllByUserIdOrderByCreatedAt("us_1")).thenReturn(List.of(card));
+        when(cardTransactions.sumAmountByCardIdAndApprovedAtRange(
+                "cd_1", Instant.parse("2026-08-31T15:00:00Z"),
+                Instant.parse("2026-09-30T15:00:00Z")))
+                .thenReturn(new BigDecimal("284300"));
+
+        List<FinanceInquiryService.CardInquiryResult> result =
+                service.findCards("Bearer access", "dev_1");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().card()).isSameAs(card);
+        assertThat(result.getFirst().thisMonthAmount()).isEqualByComparingTo("284300");
+    }
+
+    @Test
+    void 소유하지_않은_카드는_NOT_FOUND이고_사용내역을_조회하지_않는다() {
+        when(cards.findByCardIdAndUserId("cd_other", "us_1")).thenReturn(Optional.empty());
+
+        assertError(ErrorCode.NOT_FOUND, () -> service.findCardTransactions(
+                "Bearer access", "dev_1", "cd_other"));
+
+        verify(cardTransactions, never()).findAllByCardIdOrderByApprovedAtDesc(any());
+    }
+
+    @Test
+    void 사용자_보험만_조회한다() {
+        InsurancePolicy policy = mock(InsurancePolicy.class);
+        when(insurances.findAllByUserIdOrderByCreatedAt("us_1")).thenReturn(List.of(policy));
+
+        assertThat(service.findInsurances("Bearer access", "dev_1")).containsExactly(policy);
     }
 
     private static void assertError(ErrorCode code, org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
