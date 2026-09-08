@@ -18,6 +18,7 @@ import java.util.HexFormat;
 import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** 원문 토큰을 한 번만 반환하고 DB에는 SHA-256 해시만 저장한다. */
 @Service
@@ -57,6 +58,33 @@ public class AuthSessionService {
                 issuedAt, refreshExpiresAt));
 
         return new IssuedSession(accessToken, refreshToken, properties.accessTokenTtl());
+    }
+
+    /** Refresh Token을 한 번만 사용하고 기존 세션 폐기와 새 세션 발급을 함께 처리한다. */
+    @Transactional
+    public IssuedSession refresh(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "refresh_token이 필요합니다");
+        }
+        String tokenHash = hash(refreshToken);
+        AuthSession session = sessionRepository.findByRefreshTokenHash(tokenHash)
+                .orElseThrow(() -> new ApiException(ErrorCode.SESSION_EXPIRED, "유효하지 않은 Refresh Token입니다"));
+        if (!constantTimeEquals(session.getRefreshTokenHash(), tokenHash)
+                || session.getRevokedAt() != null
+                || !clock.instant().isBefore(session.getExpiresAt())) {
+            throw new ApiException(ErrorCode.SESSION_EXPIRED, "만료되거나 폐기된 로그인 세션입니다");
+        }
+        session.revoke(clock.instant());
+        return issue(session.getUserId(), session.getDeviceId());
+    }
+
+    /** JWT 필터 적용 전 로그아웃 엔드포인트가 현재 Access Token 세션을 직접 폐기할 때 사용한다. */
+    @Transactional
+    public void logout(String accessToken, String deviceId) {
+        authenticate(accessToken, deviceId);
+        AuthSession session = sessionRepository.findByAccessTokenHash(hash(accessToken))
+                .orElseThrow(() -> new ApiException(ErrorCode.SESSION_EXPIRED, "로그인 세션이 없습니다"));
+        session.revoke(clock.instant());
     }
 
     /** JWT 자체와 DB 세션, 요청 기기를 모두 대조한다. */
