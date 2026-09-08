@@ -159,6 +159,8 @@ app:
 
   # 목 어댑터 — ieum-spec/shared/08-scope-and-mocks.md 3-1절
   finance:
+    inquiry:
+      default-lookback-days: 30
     mock:
       # 🔲 키 이름은 제안값. none | insufficient_balance | limit_exceeded | timeout | unknown_account
       failure-mode: none
