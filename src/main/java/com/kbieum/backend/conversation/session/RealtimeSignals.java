@@ -15,6 +15,13 @@ public record RealtimeSignals(int retryCount, int confusionCount, int helpCount)
         return new RealtimeSignals(retryCount + 1, confusionCount, helpCount);
     }
 
+    public RealtimeSignals addRetries(int count) {
+        if (count < 0) {
+            throw new IllegalArgumentException("재시도 횟수는 음수일 수 없습니다");
+        }
+        return new RealtimeSignals(retryCount + count, confusionCount, helpCount);
+    }
+
     public RealtimeSignals incrementConfusion() {
         return new RealtimeSignals(retryCount, confusionCount + 1, helpCount);
     }

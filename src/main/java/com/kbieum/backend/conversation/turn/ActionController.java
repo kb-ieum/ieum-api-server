@@ -142,6 +142,7 @@ public class ActionController {
         ActionProgressStore.Entry entry = findEntry(id);
         Session session = sessionStore.find(entry.sessionId())
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "세션을 찾을 수 없음: " + entry.sessionId()));
+        session.setRealtimeSignals(session.getRealtimeSignals().incrementHelp());
 
         // ★ 문서 3-B절 예시는 "보낼 금액만 알려주시면 돼요"처럼 다음 미완료 필드를 구체적으로
         //   짚어주지만, 그러려면 그 필드의 사람이 읽는 라벨을 골라야 해서 지금 가진 재료로는

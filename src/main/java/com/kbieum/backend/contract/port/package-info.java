@@ -3,7 +3,8 @@
  *
  * <p>담긴 것: {@code TaskProgressPort}(channel 구현) · {@code TurnResumePort}(conversation 구현) ·
  * {@code AuthGatePort}(auth 구현) · {@code SchedulePort}(schedule 구현) ·
- * {@code ReservationDraftPort}(visit 구현) · {@code AccountAccessAuthPort}(auth 구현) ·
+ * {@code ReservationDraftPort}(visit 구현) · {@code ChannelEvaluationPort}(channel 구현) ·
+ * {@code AccountAccessAuthPort}(auth 구현) ·
  * {@code RepresentativeAccountPort}(auth 구현)
  *
  * <p>⚠️ <b>가장 흔한 사고가 R1 위반이다</b> — "이 값 하나만 바로 읽으면 되는데" 하고 다른
