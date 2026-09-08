@@ -29,4 +29,15 @@ public class FavoriteRecipient {
     private Instant createdAt;
 
     protected FavoriteRecipient() {}
+
+    public FavoriteRecipient(String favoriteId, String userId, String alias, String accountNumber,
+                             String bankName, String holderName, Instant createdAt) {
+        this.favoriteId = favoriteId;
+        this.userId = userId;
+        this.alias = alias;
+        this.accountNumber = accountNumber;
+        this.bankName = bankName;
+        this.holderName = holderName;
+        this.createdAt = createdAt;
+    }
 }
