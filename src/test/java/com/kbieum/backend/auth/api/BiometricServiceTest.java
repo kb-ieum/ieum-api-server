@@ -57,24 +57,25 @@ class BiometricServiceTest {
     @Test
     void challenge에_올바르게_서명하면_세션을_발급하고_재사용은_거부한다() throws Exception {
         prepareCredential();
-        BiometricChallengeStore.IssuedChallenge issued = service.issueChallenge("dev_1");
+        BiometricChallengeStore.IssuedChallenge issued = service.issueChallenge(
+                null, "dev_1", BiometricChallengePurpose.LOGIN);
         Signature signer = Signature.getInstance("SHA256withECDSA");
         signer.initSign(pair.getPrivate());
         signer.update(Base64.getUrlDecoder().decode(issued.challenge()));
         String signature = Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign());
         var session = new AuthSessionService.IssuedSession("access", "refresh", Duration.ofMinutes(30));
         when(sessions.issue("us_1", "dev_1")).thenReturn(session);
-        assertThat(service.login("dev_1", new BiometricLoginRequest(issued.challenge(), signature))).isEqualTo(session);
+        assertThat(service.login("dev_1", new BiometricLoginRequest(issued.challengeId(), signature))).isEqualTo(session);
         assertThat(credential.getLastUsedAt()).isEqualTo(NOW);
-        assertAuthFailed(() -> service.login("dev_1", new BiometricLoginRequest(issued.challenge(), signature)));
+        assertAuthFailed(() -> service.login("dev_1", new BiometricLoginRequest(issued.challengeId(), signature)));
     }
 
     @Test
     void 잘못된_서명도_challenge를_소비한다() {
         prepareCredential();
-        String challenge = service.issueChallenge("dev_1").challenge();
-        assertAuthFailed(() -> service.login("dev_1", new BiometricLoginRequest(challenge, "bad")));
-        assertAuthFailed(() -> service.login("dev_1", new BiometricLoginRequest(challenge, "bad")));
+        String challengeId = service.issueChallenge(null, "dev_1", BiometricChallengePurpose.LOGIN).challengeId();
+        assertAuthFailed(() -> service.login("dev_1", new BiometricLoginRequest(challengeId, "bad")));
+        assertAuthFailed(() -> service.login("dev_1", new BiometricLoginRequest(challengeId, "bad")));
         verifyNoInteractions(sessions);
     }
 

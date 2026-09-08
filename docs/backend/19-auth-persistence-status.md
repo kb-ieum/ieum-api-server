@@ -38,7 +38,11 @@
 - 🔲 기존 `conversation_session.user_id` FK: 기존 데이터·테스트 fixture를 먼저 맞추고 추가한다.
 - Android Keystore 키 무효화·재설치 시 기존 BIOMETRIC credential의 공개키를 교체한다.
 - 삭제는 자동 CASCADE를 사용하지 않는다. 사용자·기기 삭제 흐름에서 명시적으로 처리한다.
-- 생체 challenge와 서명 검증 서비스 구현은 별도 인증 기능 작업에서 진행한다.
+- #62에서 로그인·STEP_UP·SELF_AUTH 목적을 구분하는 60초·1회용 생체 challenge와
+  P-256 `SHA256withECDSA` 서명 검증을 구현했다. challenge는 DB에 저장하지 않는다.
+- #62에서 `AuthGatePort`의 설정 기반 최근 인증 판정과 PIN·생체 Step-up을 구현했다.
+  인증 성공 시 credential의 `last_used_at`과 기기의 `last_sensitive_auth_at`을 같은
+  트랜잭션에서 같은 시각으로 갱신하며, 실패 횟수와 잠금 상태는 저장하지 않는다.
 
 ## 검증
 

@@ -1,3 +1,8 @@
 package com.kbieum.backend.auth.api;
 
-public record BiometricLoginRequest(String challenge, String signature) {}
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public record BiometricLoginRequest(
+        @JsonProperty("challenge_id") String challengeId,
+        String signature
+) {}
