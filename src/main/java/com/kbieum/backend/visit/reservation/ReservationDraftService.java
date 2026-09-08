@@ -2,7 +2,7 @@ package com.kbieum.backend.visit.reservation;
 
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
-import com.kbieum.backend.contract.port.ReservationDraftPort;
+import com.kbieum.backend.contract.port.ReservationDraftPort.DraftView;
 import com.kbieum.backend.contract.value.ProgressId;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
 import com.kbieum.backend.visit.organization.SlotAvailabilityService;
@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class ReservationDraftService implements ReservationDraftPort {
+public class ReservationDraftService {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 
@@ -34,14 +34,12 @@ public class ReservationDraftService implements ReservationDraftPort {
     @Value("${app.visit.slot-unit-minutes}")
     private int slotUnitMinutes;
 
-    @Override
     public void create(String sessionId, String taskInstanceId, ProgressId stepProgressId) {
         ReservationQueryRepository.DraftContext context =
                 repository.findDraftContext(taskInstanceId, stepProgressId.value());
         usersBySession.put(sessionId, context.userId());
     }
 
-    @Override
     public Optional<DraftView> createFromHome(
             String sessionId,
             String taskInstanceId,
@@ -88,7 +86,6 @@ public class ReservationDraftService implements ReservationDraftPort {
                 && current.stepProgressId().equals(stepProgressId.value());
     }
 
-    @Override
     public Optional<DraftView> get(String sessionId) {
         return Optional.ofNullable(usersBySession.get(sessionId))
                 .flatMap(this::findByUser)
@@ -213,7 +210,6 @@ public class ReservationDraftService implements ReservationDraftPort {
         return optimized;
     }
 
-    @Override
     public void clear(String sessionId) {
         String userId = usersBySession.remove(sessionId);
         if (userId != null) {
