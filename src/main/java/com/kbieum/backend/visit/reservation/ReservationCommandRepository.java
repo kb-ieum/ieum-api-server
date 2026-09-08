@@ -131,6 +131,17 @@ public class ReservationCommandRepository {
         return rows.getFirst();
     }
 
+    /** FIN-13(예약 취소) 전용 — 원 예약을 만든 업무 인스턴스와 무관하게 소유자 확인만 하고 잠근다. */
+    public String lockStatus(String userId, String reservationId) {
+        List<String> rows = jdbcTemplate.query("""
+                SELECT status FROM reservation WHERE reservation_id = ? AND user_id = ? FOR UPDATE
+                """, (rs, rowNum) -> rs.getString("status"), reservationId, userId);
+        if (rows.isEmpty()) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "예약을 찾을 수 없습니다");
+        }
+        return rows.getFirst();
+    }
+
     public void restoreAvailability(String reservationId) {
         jdbcTemplate.update("""
                 UPDATE org_slot os
