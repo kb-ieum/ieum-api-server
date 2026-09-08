@@ -17,8 +17,14 @@ package com.kbieum.backend.contract.action;
  *   <caption>action → 구현 모듈</caption>
  *   <tr><td>{@code SELF_AUTH} · {@code PHONE_VERIFY}</td><td>{@code auth} (레인 C)</td></tr>
  *   <tr><td>{@code PLACE_SEARCH}</td><td>{@code visit} (레인 B)</td></tr>
- *   <tr><td>{@code FIN_01~06} · {@code FIN_11~14}</td><td>{@code finance} (레인 C)</td></tr>
- *   <tr><td>{@code FIN_07~10}</td><td>{@code visit} + {@code finance} 🔲 Day 0 확정</td></tr>
+ *   <tr><td>{@code FIN_01~06} · {@code FIN_11} · {@code FIN_12} · {@code FIN_14}</td>
+ *       <td>{@code finance} (레인 C)</td></tr>
+ *   <tr><td>{@code FIN_13}</td><td>{@code visit.reservation} (레인 B) — RESERVATION을 직접
+ *       소유하는 쪽이 취소도 처리한다</td></tr>
+ *   <tr><td>{@code FIN_07}</td><td>{@code finance} — 완전대면 고정(2026-09-08부터), 완료 시
+ *       {@code visit}의 {@link com.kbieum.backend.contract.port.ReservationDraftPort}를 불러
+ *       VISIT-02 초안을 만든다. {@code FIN_07_REISSUE_PICKUP}은 사용 안 함</td></tr>
+ *   <tr><td>{@code FIN_08~10}</td><td>{@code visit} + {@code finance} 🔲 Day 0 확정</td></tr>
  *   <tr><td>{@code LIFE_01} · {@code LIFE_04}</td><td>{@code schedule} (레인 B)</td></tr>
  * </table>
  */

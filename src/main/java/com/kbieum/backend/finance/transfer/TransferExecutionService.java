@@ -28,7 +28,9 @@ public class TransferExecutionService {
         FinancialTransaction transaction = new FinancialTransaction(
                 "tx_" + UUID.randomUUID(), prepared.fromAccountId(), taskInstanceId,
                 progressId.value(), prepared.amount(), prepared.recipientName(), prepared.memo(), clock.instant());
-        transactionRepository.saveAndFlush(transaction);
+        // ID가 애플리케이션에서 미리 부여된 엔티티라 save()는 merge를 사용한다.
+        // 이후 상태 전이는 saveAndFlush가 반환한 영속 인스턴스에 적용해야 한다.
+        transaction = transactionRepository.saveAndFlush(transaction);
 
         TransferPort.TransferResult result = transferPort.transfer(new TransferPort.TransferCommand(
                 progressId, prepared.fromAccountId(), prepared.toBank(), prepared.toAccountNumber(),
@@ -38,6 +40,9 @@ public class TransferExecutionService {
             case FAILED -> transaction.fail(clock.instant());
             case UNKNOWN -> transaction.markUnknown(clock.instant(), clock.instant().plus(properties.unknownRecheckDelay()));
         }
+        // 외부 이체 결과까지 같은 호출 안에서 확정한다. 최초 pending INSERT만 flush한 채
+        // 반환하면 이후 조회가 성공 응답과 다른 상태를 관찰할 수 있다.
+        transactionRepository.flush();
         return new ExecutionResult(transaction, result.failureReason(), false);
     }
 

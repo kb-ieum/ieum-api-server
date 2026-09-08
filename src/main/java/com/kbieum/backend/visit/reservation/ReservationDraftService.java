@@ -41,7 +41,8 @@ public class ReservationDraftService implements ReservationDraftPort {
         usersBySession.put(sessionId, context.userId());
     }
 
-    public Optional<ReservationDraft> createFromHome(
+    @Override
+    public Optional<DraftView> createFromHome(
             String sessionId,
             String taskInstanceId,
             ProgressId stepProgressId,
@@ -52,7 +53,7 @@ public class ReservationDraftService implements ReservationDraftPort {
                 repository.findDraftContext(taskInstanceId, stepProgressId.value());
         ReservationDraft current = draftsByUser.get(context.userId());
         if (isSameUserSelection(current, sessionId, taskInstanceId, stepProgressId)) {
-            return Optional.of(current);
+            return Optional.of(toView(current));
         }
         int requiredSlotCount = requiredSlotCount(context.expectedDurationMin());
 
@@ -69,7 +70,8 @@ public class ReservationDraftService implements ReservationDraftPort {
                 .map(draft -> {
                     draftsByUser.put(draft.userId(), draft);
                     usersBySession.put(sessionId, draft.userId());
-                    return draft;
+                    return new DraftView(draft.orgId(), draft.slotId(), draft.visitDatetime(),
+                            draft.source(), draft.optimizationReason(), draft.timeEstimated());
                 });
     }
 
@@ -100,6 +102,11 @@ public class ReservationDraftService implements ReservationDraftPort {
         return Optional.ofNullable(draftsByUser.get(userId));
     }
 
+    Optional<ReservationDraft> findBySession(String sessionId) {
+        return Optional.ofNullable(usersBySession.get(sessionId))
+                .flatMap(this::findByUser);
+    }
+
     public ReservationDraft changeOrganization(String userId, String orgId) {
         ReservationDraft current = requireDraft(userId);
         ReservationQueryRepository.OrganizationView organization = repository.findOrganization(orgId);
@@ -109,6 +116,38 @@ public class ReservationDraftService implements ReservationDraftPort {
         ReservationDraft changed = replaceSelection(current, organization, slot);
         draftsByUser.put(userId, changed);
         return changed;
+    }
+
+    public ReservationDraft selectOrganization(
+            String userId,
+            String sessionId,
+            String taskInstanceId,
+            ProgressId stepProgressId,
+            String orgId,
+            double originLat,
+            double originLng
+    ) {
+        ReservationQueryRepository.DraftContext context =
+                repository.findDraftContext(taskInstanceId, stepProgressId.value());
+        if (!context.userId().equals(userId) || !context.sessionId().equals(sessionId)) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "예약할 대면 단계를 찾을 수 없습니다");
+        }
+
+        ReservationQueryRepository.OrganizationView organization = repository.findOrganization(orgId);
+        OrganizationSlot slot = earliestAvailable(orgId, requiredSlotCount(context.expectedDurationMin()))
+                .orElseThrow(() -> new ApiException(ErrorCode.SLOT_UNAVAILABLE,
+                        "선택한 지점에 연속으로 예약 가능한 시간이 없습니다"));
+        ReservationDraft selected = new ReservationDraft(
+                context.userId(), sessionId, taskInstanceId, stepProgressId.value(),
+                context.businessType(), context.businessName(), context.expectedDurationMin(), null,
+                originLat, originLng, organization.orgId(), organization.name(), organization.address(),
+                organization.lat(), organization.lng(),
+                (int) Math.round(distanceM(originLat, originLng, organization.lat(), organization.lng())),
+                slot.slotId(), visitDatetime(slot), "user_selected", null, false
+        );
+        draftsByUser.put(userId, selected);
+        usersBySession.put(sessionId, userId);
+        return selected;
     }
 
     public ReservationDraft changeSlot(String userId, String slotId) {
@@ -195,6 +234,11 @@ public class ReservationDraftService implements ReservationDraftPort {
             throw new ApiException(ErrorCode.NOT_FOUND, "예약 초안을 찾을 수 없습니다");
         }
         return draft;
+    }
+
+    private static DraftView toView(ReservationDraft draft) {
+        return new DraftView(draft.orgId(), draft.slotId(), draft.visitDatetime(),
+                draft.source(), draft.optimizationReason(), draft.timeEstimated());
     }
 
     private Optional<OrganizationSlot> earliestAvailable(String orgId, int requiredSlotCount) {

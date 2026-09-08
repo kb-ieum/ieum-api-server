@@ -242,8 +242,17 @@ public interface ReservationDraftPort {
     void create(String sessionId, String taskInstanceId, ProgressId stepProgressId);
     Optional<DraftView> get(String sessionId);
     void clear(String sessionId);
+    /** 집 좌표 기준 가장 가까운 지점의 초안을 자동 생성한다(FIN-07 등 완전대면 진입 action용). */
+    Optional<DraftView> createFromHome(String sessionId, String taskInstanceId,
+            ProgressId stepProgressId, double homeLat, double homeLng);
     record DraftView(String orgId, String slotId, OffsetDateTime visitDatetime,
                      String source, String optimizationReason, boolean timeEstimated) { }
+}
+
+/** auth 모듈이 구현. 회원가입 때 등록한 사용자 집 좌표 조회. */
+public interface HomeLocationPort {
+    Optional<HomeLocation> findHome(String userId);
+    record HomeLocation(double lat, double lng) { }
 }
 ```
 

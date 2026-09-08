@@ -15,8 +15,9 @@
 세 테이블(`TASK_TYPE` / `TASK_STEP` / `ACTION_MASTER`)의 시드가 이 모듈 소유다.
 값은 **`ieum-spec/shared/06-actions-and-fields.md` 2절 표**와 **`ieum-spec/shared/07-constants.md` 1절**이 단일 출처.
 
-⚠️ **`FR-S-FIN-07`만 2단계다.** 이 하나가 다단계 프로토콜 전체를 검증하는 유일한 케이스이므로
-**시드가 틀리면 통합 지점 ②가 통째로 막힌다.**
+⚠️ **2026-09-08부터 다단계 업무유형은 없다.** `FR-S-FIN-07`이 완전대면 1단계로 바뀌면서
+(`kb-algorithm-study/ieum-spec#2`) `TASK_STEP.step_order`가 2 이상인 행이 시드에 남지
+않는다.
 
 ⚠️ **`TASK_TYPE`은 LIFE를 포함한 전 도메인을 덮는다.** LIFE 업무도 `TASK_INSTANCE`를
 만들지 않으면 개인화 점수가 FIN 이력만 반영한다.
@@ -40,13 +41,13 @@ public int difficulty(TaskType type, InterfaceRegistry registry) { ... }
 
 | 항목 | 주의 |
 |---|---|
-| `FR-S-FIN-08~10` | **규칙을 적용하지 않고 항상 `완전대면`을 반환한다.** 규칙대로 계산하면 "예약 접수" 단계가 비대면으로 나온다 — 서비스 범위의 설계 결정이지 규칙의 결과가 아니다 |
+| `FR-S-FIN-07`·`FR-S-FIN-08~10` | **규칙을 적용하지 않고 항상 `완전대면`을 반환한다.** 규칙대로 계산하면 해당 단계가 비대면으로 나온다 — 서비스 범위의 설계 결정이지 규칙의 결과가 아니다 (FIN-07은 2026-09-08부터, `kb-algorithm-study/ieum-spec#2`) |
 | 전체 난이도 | `Σ(필수 필드 개수) + Σ(필드 타입 난이도) + Σ(게이트 난이도)`. 실값은 `ieum-spec/shared/07-constants.md` 1절, 계산식은 `backend/10-channel-visit-rules.md` 1-4절 |
 | `channel_verdict` 캐시 | 🔲 컬럼에 저장할지 매번 계산할지 미확정. **저장하면 마스터 변경 시 재계산/무효화 로직이 필요하다** |
 | 필드 개수 | `ACTION_MASTER.field_schema`에서 **유도**한다 (필수 필드만). 컬럼으로 이중 저장하지 않는다 |
 
 ### 2-3. 단위 테스트로 못박을 것
-- `FR-S-FIN-07` → `혼합형`, 방문 필요 단계 = [단계2]
+- `FR-S-FIN-07` → **`완전대면`** (규칙을 우회하는지), 방문 필요 단계 = [단계1(유일)]
 - `FR-S-FIN-04` → `완전비대면`, 난이도 6
 - `FR-S-FIN-06` → 난이도 8
 - `FR-S-FIN-09` → **`완전대면`** (규칙을 우회하는지)
@@ -308,9 +309,10 @@ POST /reservations { step_progress_id, org_id, slot_id }   # slot_id = 시작 �
 
 ## 9. 구현 체크리스트
 
-- [ ] 마스터 시드 3종 (`TASK_TYPE`/`TASK_STEP`/`ACTION_MASTER`) — `FR-S-FIN-07`만 2단계
+- [ ] 마스터 시드 3종 (`TASK_TYPE`/`TASK_STEP`/`ACTION_MASTER`) — `FR-S-FIN-07`도 다른
+      FIN 업무처럼 1단계 (2026-09-08부터, `kb-algorithm-study/ieum-spec#2`)
 - [ ] CHN-01 순수 함수 + 단위 테스트 (2-3절)
-- [ ] `FR-S-FIN-08~10`이 규칙을 우회해 `완전대면`을 반환하는지
+- [ ] `FR-S-FIN-07`·`FR-S-FIN-08~10`이 규칙을 우회해 `완전대면`을 반환하는지
 - [ ] CHN-02 점수 계산 + **페르소나 검산 테스트 (86/61/58, B가 47로)**
 - [ ] `S-CHANNEL-SWITCH-SUGGEST` `data`에 **사유 필드가 없는지**
 - [ ] "계속 해보기" 후 같은 인스턴스에서 재제안하지 않는지

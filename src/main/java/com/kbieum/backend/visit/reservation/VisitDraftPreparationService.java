@@ -22,6 +22,7 @@ public class VisitDraftPreparationService {
     ) {
         return reservationDraftService
                 .createFromHome(sessionId, taskInstanceId, stepProgressId, homeLat, homeLng)
+                .flatMap(ignored -> reservationDraftService.findBySession(sessionId))
                 .flatMap(draft -> visitOptimizationService.optimize(draft.userId()));
     }
 }

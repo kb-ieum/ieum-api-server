@@ -5,6 +5,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.kbieum.backend.contract.port.ReservationDraftPort.DraftView;
 import com.kbieum.backend.contract.value.ProgressId;
 import java.time.OffsetDateTime;
 import java.util.Optional;
@@ -36,7 +37,8 @@ class VisitDraftPreparationServiceTest {
         ReservationDraft optimized = draft(
                 "visit03_optimized", "org_hospital", "sl_hospital", "병원 가시는 길에 있어서요");
         when(reservationDraftService.createFromHome(
-                "cs_1", "ti_1", progressId, 36.9, 129.3)).thenReturn(Optional.of(automatic));
+                "cs_1", "ti_1", progressId, 36.9, 129.3)).thenReturn(Optional.of(view(automatic)));
+        when(reservationDraftService.findBySession("cs_1")).thenReturn(Optional.of(automatic));
         when(visitOptimizationService.optimize("user_1")).thenReturn(Optional.of(optimized));
 
         Optional<ReservationDraft> result = service.prepare(
@@ -65,5 +67,10 @@ class VisitDraftPreparationServiceTest {
                 45, null, 36.9, 129.3, orgId, orgId, orgId + " 주소", 37.0, 127.0,
                 10_000, slotId, OffsetDateTime.parse("2026-09-15T09:00:00+09:00"),
                 source, reason, false);
+    }
+
+    private static DraftView view(ReservationDraft draft) {
+        return new DraftView(draft.orgId(), draft.slotId(), draft.visitDatetime(),
+                draft.source(), draft.optimizationReason(), draft.timeEstimated());
     }
 }
