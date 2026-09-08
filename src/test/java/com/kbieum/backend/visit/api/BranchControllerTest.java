@@ -8,10 +8,10 @@ import com.kbieum.backend.visit.organization.OrganizationService;
 import com.kbieum.backend.visit.organization.BranchSearchContextStore;
 import com.kbieum.backend.visit.organization.OrganizationBranch;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
+import com.kbieum.backend.contract.port.AccountAccessAuthPort;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
-import java.security.Principal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,7 +28,7 @@ class BranchControllerTest {
     private BranchSearchContextStore branchSearchContextStore;
 
     @Mock
-    private Principal principal;
+    private AccountAccessAuthPort accountAccessAuthPort;
 
     @InjectMocks
     private BranchController branchController;
@@ -42,8 +42,10 @@ class BranchControllerTest {
                 new OrganizationSlot("sl_2", "org_1", date,
                         LocalTime.of(15, 30), LocalTime.of(16, 0), 0)
         ));
+        when(accountAccessAuthPort.authenticate("access-token", "device_1")).thenReturn("user_1");
 
-        BranchSlotResponse response = branchController.getSlots("org_1", date);
+        BranchSlotResponse response = branchController.getSlots(
+                "Bearer access-token", "device_1", "org_1", date);
 
         assertThat(response.orgId()).isEqualTo("org_1");
         assertThat(response.date()).isEqualTo(date);
@@ -61,8 +63,9 @@ class BranchControllerTest {
         when(organizationService.findBranches(36.99, 129.40, date))
                 .thenReturn(List.of(new OrganizationService.BranchDistance(branch, 820)));
 
-        when(principal.getName()).thenReturn("user_1");
-        BranchListResponse response = branchController.getBranches(principal, 36.99, 129.40, date);
+        when(accountAccessAuthPort.authenticate("access-token", "device_1")).thenReturn("user_1");
+        BranchListResponse response = branchController.getBranches(
+                "Bearer access-token", "device_1", 36.99, 129.40, date);
 
         assertThat(response.distanceOrigin()).isEqualTo("device");
         assertThat(response.branches()).containsExactly(new BranchListResponse.BranchItem(
@@ -76,7 +79,7 @@ class BranchControllerTest {
     @Test
     void 좌표범위를_벗어나면_검증오류다() {
         assertThatThrownBy(() -> branchController.getBranches(
-                principal, 91.0, 129.40, LocalDate.of(2026, 9, 15)))
+                "Bearer access-token", "device_1", 91.0, 129.40, LocalDate.of(2026, 9, 15)))
                 .isInstanceOf(com.kbieum.backend.contract.error.ApiException.class);
     }
 }
