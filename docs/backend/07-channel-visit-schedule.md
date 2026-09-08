@@ -286,8 +286,19 @@ POST /reservations { step_progress_id, org_id, slot_id }   # slot_id = 시작 �
 **해커톤은 지오코딩 없이 좌표 하드코딩 매핑.**
 이 좌표가 **VISIT-03의 입력**이 된다.
 
+일정 모듈은 `ADDRESS`를 직접 조회하지 않는다. `AddressPort`로 `address_id`의 표시 문구와
+좌표를 조회하며, 등록·수정 시 존재하는 주소인지 같은 포트로 검증한다.
+
 ⚠️ **장소가 바뀌어도 이미 확정된 예약을 자동으로 바꾸지 않는다.** 초안 단계였다면 다음
 계산에 반영된다.
+
+### 7-5. LIFE-04 수정·삭제 action
+
+필드 계약은 `ieum-spec/shared/06-actions-and-fields.md`, 요청 예시와 처리 결과는
+`ieum-spec/shared/04-endpoints.md` 5절을 따른다. `LifeScheduleEditActionHandler`는
+`voice_confirm` 확인이 끝난 완료 호출에서만 일정을 변경하며, 저장 성공 후
+`TaskProgressPort.completeStep()`을 호출한다. 수정은 전달된 값만 반영하고 `source`를
+`manual`로 바꾼다. 삭제 시 DB의 FK 연쇄 삭제로 예약된 알림 이력도 함께 제거한다.
 
 ---
 

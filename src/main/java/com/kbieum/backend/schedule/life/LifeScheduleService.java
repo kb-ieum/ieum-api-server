@@ -2,6 +2,7 @@ package com.kbieum.backend.schedule.life;
 
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
+import com.kbieum.backend.contract.port.AddressPort;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -28,6 +29,7 @@ public class LifeScheduleService {
             "연금", "카드값", "공과금", "예적금만기", "대출상환", "보험료");
 
     private final LifeScheduleRepository repository;
+    private final AddressPort addressPort;
     private final Clock clock;
 
     @Value("${app.notify.daily-send-at}")
@@ -59,10 +61,6 @@ public class LifeScheduleService {
         if (request == null || !request.hasChanges()) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "수정할 일정 값이 필요합니다");
         }
-        if (request.address() != null && !request.address().isNull()) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR,
-                    "장소 수정은 ADDRESS 조회 포트가 연결된 뒤 사용할 수 있습니다");
-        }
         LifeSchedule current = repository.findById(userId, scheduleId);
         String title = request.title() == null ? current.title() : requireText(request.title(), "title");
         String category = request.category() == null
@@ -71,7 +69,7 @@ public class LifeScheduleService {
         LocalTime time = request.eventTime() == null
                 ? current.eventTime() : parseTime(request.eventTime());
         String addressId = request.address() == null
-                ? current.addressId() : null;
+                ? current.addressId() : parseAddressId(request.address());
 
         return toDetail(repository.update(
                 userId, scheduleId, title, category, date, time, addressId));
@@ -101,11 +99,14 @@ public class LifeScheduleService {
     }
 
     private ScheduleResponse.Address address(LifeSchedule schedule) {
-        if (schedule.addressId() != null) {
-            throw new ApiException(ErrorCode.INTERNAL_ERROR,
-                    "일정 주소를 조회할 ADDRESS 포트가 아직 연결되지 않았습니다");
+        if (schedule.addressId() == null) {
+            return null;
         }
-        return null;
+        AddressPort.AddressView address = addressPort.findById(schedule.addressId())
+                .orElseThrow(() -> new ApiException(
+                        ErrorCode.INTERNAL_ERROR, "일정에 연결된 주소를 찾을 수 없습니다"));
+        return new ScheduleResponse.Address(
+                address.addressId(), address.addressText(), address.lat(), address.lng());
     }
 
 
@@ -152,6 +153,21 @@ public class LifeScheduleService {
         } catch (DateTimeException exception) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "event_time은 HH:mm 형식이어야 합니다");
         }
+    }
+
+    private String parseAddressId(JsonNode value) {
+        if (value.isNull()) {
+            return null;
+        }
+        if (!value.isString() || value.stringValue().isBlank()) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR,
+                    "address는 address_id 문자열 또는 null이어야 합니다");
+        }
+        String addressId = value.stringValue().trim();
+        if (addressPort.findById(addressId).isEmpty()) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, "존재하지 않는 장소입니다");
+        }
+        return addressId;
     }
 
     private static String requireText(String value, String field) {
