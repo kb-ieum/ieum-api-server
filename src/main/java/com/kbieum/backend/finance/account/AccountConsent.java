@@ -37,4 +37,10 @@ public class AccountConsent {
         this.consentExpiresAt = consentExpiresAt;
         this.status = status;
     }
+
+    public void activate(Instant consentedAt, Instant consentExpiresAt) {
+        this.consentedAt = consentedAt;
+        this.consentExpiresAt = consentExpiresAt;
+        this.status = ConsentStatus.active;
+    }
 }
