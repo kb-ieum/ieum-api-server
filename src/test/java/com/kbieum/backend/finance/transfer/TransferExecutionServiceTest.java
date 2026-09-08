@@ -11,6 +11,7 @@ import com.kbieum.backend.contract.value.ProgressId;
 import com.kbieum.backend.finance.adapter.TransferPort;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -22,7 +23,10 @@ class TransferExecutionServiceTest {
     private final FinancialTransactionRepository transactions = mock(FinancialTransactionRepository.class);
     private final TransferPort transferPort = mock(TransferPort.class);
     private final TransferExecutionService service = new TransferExecutionService(
-            transactions, transferPort, Clock.fixed(NOW, ZoneOffset.UTC));
+            transactions, transferPort,
+            new TransferProperties(new BigDecimal("1000000"), new BigDecimal("3000000"),
+                    Duration.ofSeconds(10), Duration.ofSeconds(5), Duration.ofSeconds(5)),
+            Clock.fixed(NOW, ZoneOffset.UTC));
     private final TransferPreparationService.PreparedTransfer prepared =
             new TransferPreparationService.PreparedTransfer("ac_1", "국민은행", "123456789012",
                     "홍○○", new BigDecimal("50000"), null);

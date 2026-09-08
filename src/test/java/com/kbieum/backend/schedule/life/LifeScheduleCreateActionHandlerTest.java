@@ -91,6 +91,7 @@ class LifeScheduleCreateActionHandlerTest {
 
     private static ActionRequest request(Map<String, Object> fields) {
         return new ActionRequest(
-                "us_1", "cs_1", new ActionProgressId("ap_life_01"), fields, Map.of());
+                "us_1", "dev_1", "cs_1", new ActionProgressId("ap_life_01"),
+                "ti_life_01", null, fields, Map.of());
     }
 }

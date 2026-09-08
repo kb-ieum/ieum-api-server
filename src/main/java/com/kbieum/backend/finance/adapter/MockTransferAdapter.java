@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +19,7 @@ public class MockTransferAdapter implements TransferPort {
     private final AccountRepository accountRepository;
     private final MockTransferProperties properties;
     private final Clock clock;
+    private final Map<String, TransferCommand> unknownTransfers = new ConcurrentHashMap<>();
 
     @Override
     public Optional<ResolvedRecipient> resolveRecipient(String bankCode, String accountNumber) {
@@ -30,7 +33,10 @@ public class MockTransferAdapter implements TransferPort {
     @Override
     public TransferResult transfer(TransferCommand command) {
         return switch (properties.failureMode()) {
-            case timeout -> TransferResult.unknown();
+            case timeout -> {
+                unknownTransfers.put(command.idempotencyKey().value(), command);
+                yield TransferResult.unknown();
+            }
             case insufficient_balance -> TransferResult.failed(
                     TransferResult.FailureReason.INSUFFICIENT_BALANCE);
             case limit_exceeded -> TransferResult.failed(
@@ -39,6 +45,13 @@ public class MockTransferAdapter implements TransferPort {
                     TransferResult.FailureReason.INVALID_RECIPIENT);
             case none -> execute(command);
         };
+    }
+
+    @Override
+    public TransferResult findResult(com.kbieum.backend.contract.value.ProgressId idempotencyKey,
+                                     String providerTransactionId) {
+        TransferCommand pending = unknownTransfers.remove(idempotencyKey.value());
+        return pending == null ? TransferResult.unknown() : execute(pending);
     }
 
     private TransferResult execute(TransferCommand command) {

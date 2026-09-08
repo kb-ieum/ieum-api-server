@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransferExecutionService {
     private final FinancialTransactionRepository transactionRepository;
     private final TransferPort transferPort;
+    private final TransferProperties properties;
     private final Clock clock;
 
     @Transactional
@@ -33,9 +34,9 @@ public class TransferExecutionService {
                 progressId, prepared.fromAccountId(), prepared.toBank(), prepared.toAccountNumber(),
                 prepared.amount(), prepared.recipientName(), prepared.memo()));
         switch (result.status()) {
-            case SUCCESS -> transaction.complete(result.balanceAfter(), clock.instant());
+            case SUCCESS -> transaction.complete(result.providerTransactionId(), result.balanceAfter(), clock.instant());
             case FAILED -> transaction.fail(clock.instant());
-            case UNKNOWN -> transaction.markUnknown(clock.instant());
+            case UNKNOWN -> transaction.markUnknown(clock.instant(), clock.instant().plus(properties.unknownRecheckDelay()));
         }
         return new ExecutionResult(transaction, result.failureReason(), false);
     }

@@ -106,6 +106,9 @@ TRANSACTION                                   ★ v14에서 세 컬럼 추가
   memo                           string, nullable
   transacted_at                  datetime
   balance_after                  decimal, nullable   ★ status=completed일 때만
+  provider_transaction_id       string, nullable    외부 송금 결과 식별자
+  unknown_recheck_due_at        datetime, nullable  unknown 1회 재조회 예정 시각
+  unknown_rechecked_at          datetime, nullable  1회 재조회 수행 시각
 
 ADDRESS                                       ★ PLACE와 별개 엔티티다 (혼동 주의)
   address_id                 PK  string

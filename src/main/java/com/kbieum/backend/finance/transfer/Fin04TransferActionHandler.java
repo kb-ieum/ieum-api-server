@@ -26,6 +26,7 @@ public class Fin04TransferActionHandler implements ActionHandler {
     private final TransferExecutionService executionService;
     private final PreparedTransferStore preparedTransfers;
     private final TaskProgressPort taskProgressPort;
+    private final UnknownTransferScheduler unknownTransferScheduler;
 
     @Override
     public ActionId supports() { return ActionId.FIN_04_TRANSFER; }
@@ -72,8 +73,11 @@ public class Fin04TransferActionHandler implements ActionHandler {
                         money(prepared.amount()) + " 보냈어요. 지금 잔액은 "
                                 + money(result.transaction().getBalanceAfter()) + "이에요.", null, List.of());
             }
-            case unknown -> new ActionOutcome(ActionOutcome.Status.COMPLETED,
-                    "보내는 중인데 확인이 조금 걸리네요. 확인되면 바로 알려드릴게요.", null, List.of());
+            case unknown -> {
+                unknownTransferScheduler.schedule(result.transaction());
+                yield new ActionOutcome(ActionOutcome.Status.COMPLETED,
+                        "보내는 중인데 확인이 조금 걸리네요. 확인되면 바로 알려드릴게요.", null, List.of());
+            }
             case failed, pending -> {
                 taskProgressPort.failStep(request.progressId());
                 yield failed("지금은 처리가 잘 안 되네요. 잠시 후에 다시 해볼까요?");
