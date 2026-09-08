@@ -9,6 +9,7 @@ import com.kbieum.backend.auth.session.AuthSessionService;
 import com.kbieum.backend.auth.session.AuthenticatedUser;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
+import com.kbieum.backend.contract.port.AccountLinkedPort;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,8 +27,9 @@ class PinServiceTest {
     private final AuthCredentialRepository credentials = mock(AuthCredentialRepository.class);
     private final DeviceRepository devices = mock(DeviceRepository.class);
     private final AuthSessionService sessions = mock(AuthSessionService.class);
+    private final AccountLinkedPort accountLinked = mock(AccountLinkedPort.class);
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(4);
-    private final PinService service = new PinService(credentials, devices, sessions, encoder,
+    private final PinService service = new PinService(credentials, devices, sessions, accountLinked, encoder,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
@@ -54,7 +56,9 @@ class PinServiceTest {
                 .thenReturn(Optional.of(credential));
         var issued = new AuthSessionService.IssuedSession("access", "refresh", Duration.ofMinutes(30));
         when(sessions.issue("us_1", "dev_1")).thenReturn(issued);
-        assertThat(service.login("dev_1", new PinRequest("1234"))).isEqualTo(issued);
+        when(accountLinked.isLinked("us_1")).thenReturn(true);
+        assertThat(service.login("dev_1", new PinRequest("1234")))
+                .isEqualTo(new LoginResult(issued, true));
         assertThat(credential.getLastUsedAt()).isEqualTo(NOW);
     }
 
