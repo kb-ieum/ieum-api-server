@@ -36,6 +36,12 @@ public class FinancialTransaction {
     private Instant transactedAt;
     @Column(name = "balance_after")
     private BigDecimal balanceAfter;
+    @Column(name = "provider_transaction_id", columnDefinition = "text")
+    private String providerTransactionId;
+    @Column(name = "unknown_recheck_due_at")
+    private Instant unknownRecheckDueAt;
+    @Column(name = "unknown_rechecked_at")
+    private Instant unknownRecheckedAt;
 
     protected FinancialTransaction() {}
 
@@ -54,21 +60,31 @@ public class FinancialTransaction {
         this.transactedAt = transactedAt;
     }
 
-    public void complete(BigDecimal balanceAfter, Instant completedAt) {
+    public void complete(String providerTransactionId, BigDecimal balanceAfter, Instant completedAt) {
         status = TransactionStatus.completed;
+        this.providerTransactionId = providerTransactionId;
         this.balanceAfter = balanceAfter;
         transactedAt = completedAt;
+        unknownRecheckDueAt = null;
     }
 
     public void fail(Instant failedAt) {
         status = TransactionStatus.failed;
         balanceAfter = null;
         transactedAt = failedAt;
+        unknownRecheckDueAt = null;
     }
 
-    public void markUnknown(Instant checkedAt) {
+    public void markUnknown(Instant checkedAt, Instant recheckDueAt) {
         status = TransactionStatus.unknown;
         balanceAfter = null;
         transactedAt = checkedAt;
+        unknownRecheckDueAt = recheckDueAt;
     }
+
+    public void recordUnknownRecheck(Instant checkedAt) {
+        unknownRecheckedAt = checkedAt;
+        unknownRecheckDueAt = null;
+    }
+
 }

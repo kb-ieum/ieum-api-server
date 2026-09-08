@@ -41,6 +41,23 @@ class MockTransferAdapterTest {
     }
 
     @Test
+    void 타임아웃후_결과조회는_기존요청을_확정하고_송금을_새로_요청하지_않는다() {
+        Account account = new Account("ac_1", "us_1", null, "국민은행", "masked", "입출금",
+                new BigDecimal("320000"), true, NOW, NOW);
+        when(accounts.findById("ac_1")).thenReturn(Optional.of(account));
+        MockTransferAdapter adapter = adapter(MockTransferProperties.FailureMode.timeout);
+
+        assertThat(adapter.transfer(command("50000")).status())
+                .isEqualTo(TransferPort.TransferResult.Status.UNKNOWN);
+        TransferPort.TransferResult resolved = adapter.findResult(new ProgressId("pg_1"), null);
+
+        assertThat(resolved.status()).isEqualTo(TransferPort.TransferResult.Status.SUCCESS);
+        assertThat(account.getBalance()).isEqualByComparingTo("270000");
+        assertThat(adapter.findResult(new ProgressId("pg_1"), null).status())
+                .isEqualTo(TransferPort.TransferResult.Status.UNKNOWN);
+    }
+
+    @Test
     void 없는계좌_주입은_실명조회와_송금을_실패시킨다() {
         MockTransferAdapter adapter = adapter(MockTransferProperties.FailureMode.unknown_account);
 
