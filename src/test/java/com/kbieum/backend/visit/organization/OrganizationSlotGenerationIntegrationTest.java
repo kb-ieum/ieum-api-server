@@ -30,6 +30,8 @@ class OrganizationSlotGenerationIntegrationTest {
 
     @Test
     void 주간일정에서_슬롯을_생성하고_재실행해도_중복하거나_수량을_초기화하지_않는다() {
+        jdbcTemplate.update("DELETE FROM org_slot");
+        jdbcTemplate.update("DELETE FROM org_weekly_schedule");
         jdbcTemplate.update("""
                 INSERT INTO org_weekly_schedule
                     (schedule_id, org_id, day_of_week, start_time, end_time,
