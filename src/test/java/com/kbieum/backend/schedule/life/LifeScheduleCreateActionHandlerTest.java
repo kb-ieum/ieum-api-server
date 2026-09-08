@@ -10,6 +10,7 @@ import com.kbieum.backend.contract.action.ActionRequest;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.contract.value.ActionProgressId;
+import com.kbieum.backend.contract.value.ProgressId;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.Map;
@@ -92,6 +93,6 @@ class LifeScheduleCreateActionHandlerTest {
     private static ActionRequest request(Map<String, Object> fields) {
         return new ActionRequest(
                 "us_1", "dev_1", "cs_1", new ActionProgressId("ap_life_01"),
-                "ti_life_01", null, fields, Map.of());
+                "ti_life_01", new ProgressId("pg_life_01"), fields, Map.of());
     }
 }
