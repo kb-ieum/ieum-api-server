@@ -262,7 +262,7 @@ var parsed = chatClient.prompt()
   "slot_updates": { },                         // ★ 미사용 (2026-09-07)
   "task_candidates": [
     { "task_type_id": "FR-S-FIN-04",
-      "slots": { "수취인": "딸", "금액": 50000 },
+      "slots": { "recipient": "딸", "amount": 50000 },
       "confidence": 0.92,
       "mention_order": 1 }
   ],
