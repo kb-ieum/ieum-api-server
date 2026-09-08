@@ -7,9 +7,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import com.kbieum.backend.auth.credential.BiometricProperties;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(AuthSessionProperties.class)
+@EnableConfigurationProperties({AuthSessionProperties.class, BiometricProperties.class})
 class AuthSessionConfiguration {
 
     @Bean
