@@ -50,6 +50,10 @@ public class ReservationDraftService implements ReservationDraftPort {
     ) {
         ReservationQueryRepository.DraftContext context =
                 repository.findDraftContext(taskInstanceId, stepProgressId.value());
+        ReservationDraft current = draftsByUser.get(context.userId());
+        if (isSameUserSelection(current, sessionId, taskInstanceId, stepProgressId)) {
+            return Optional.of(current);
+        }
         int requiredSlotCount = requiredSlotCount(context.expectedDurationMin());
 
         return repository.findOrganizations().stream()
@@ -67,6 +71,19 @@ public class ReservationDraftService implements ReservationDraftPort {
                     usersBySession.put(sessionId, draft.userId());
                     return draft;
                 });
+    }
+
+    private static boolean isSameUserSelection(
+            ReservationDraft current,
+            String sessionId,
+            String taskInstanceId,
+            ProgressId stepProgressId
+    ) {
+        return current != null
+                && "user_selected".equals(current.source())
+                && current.sessionId().equals(sessionId)
+                && current.taskInstanceId().equals(taskInstanceId)
+                && current.stepProgressId().equals(stepProgressId.value());
     }
 
     @Override
