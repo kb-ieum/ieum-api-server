@@ -60,3 +60,6 @@ secrets/
 *.jks
 *.keystore
 /tts-audio/
+
+# 명세 정본 (kb-algorithm-study/ieum-spec) — scripts/spec.sh 로 받는다. 자체 .git 을 가진 별도 저장소다.
+/ieum-spec/

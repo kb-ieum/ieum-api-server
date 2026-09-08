@@ -6,10 +6,12 @@
 [`ieum-spec`](https://github.com/kb-algorithm-study/ieum-spec)의 `shared/`에 있다.
 
 ```bash
-./scripts/spec.sh     # ../ieum-spec 를 클론하거나 최신으로 당겨온다
+./scripts/spec.sh     # ./ieum-spec 에 클론하거나 최신으로 당겨온다
 ```
 
-클론하지 않고 읽기만 할 거면 GitHub 웹에서 바로 보면 된다.
+`./ieum-spec`은 `.gitignore` 대상이고 **자체 `.git`을 가진 별도 저장소**다 — 여기서 명세를
+고치면 부모 커밋엔 안 들어가고, 그 디렉터리에서 따로 브랜치·PR을 만들어야 남는다.
+읽기만 할 거면 [GitHub](https://github.com/kb-algorithm-study/ieum-spec)에서 봐도 된다.
 
 > **왜 사본을 안 두나** — 예전에는 `01`~`09`를 두 저장소에 복사해 뒀는데, 서로 다른 값을
 > 들고 갈라졌다(생체 challenge 포맷·회원가입 본문·화면 개수). 사본이 없으면 갈라질 수 없다.
