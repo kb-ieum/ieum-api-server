@@ -118,11 +118,27 @@ public class TaskQueueOrchestrator {
                 parent.taskInstanceId(), parent.progressId(), parentId);
     }
 
+    /** 현재 진행중인 업무를 방문 예약 초안으로 넘길 때 필요한 영속 식별자를 돌려준다. */
+    public Optional<ActiveProgress> activeProgress(Session session) {
+        String queueItemId = session.getInProgressQueueItemId();
+        if (queueItemId == null) {
+            return Optional.empty();
+        }
+        return session.getTaskQueue().stream()
+                .filter(item -> item.queueItemId().equals(queueItemId))
+                .findFirst()
+                .flatMap(item -> actionProgressStore.find(new ActionProgressId(item.actionProgressId()))
+                        .map(entry -> new ActiveProgress(item.taskInstanceId(), entry.progressId())));
+    }
+
     private static String newLocalId() {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 12);
     }
 
     public record Promotion(TaskQueueItem queueItem, ActionId actionId, ActionProgressId actionProgressId,
                             ProgressId progressId) {
+    }
+
+    public record ActiveProgress(String taskInstanceId, ProgressId progressId) {
     }
 }

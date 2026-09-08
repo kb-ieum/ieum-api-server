@@ -3,6 +3,8 @@ package com.kbieum.backend.conversation.api;
 import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.contract.envelope.Envelope;
 import com.kbieum.backend.contract.port.ChannelEvaluationPort;
+import com.kbieum.backend.contract.port.HomeLocationPort;
+import com.kbieum.backend.contract.port.ReservationDraftPort;
 import com.kbieum.backend.contract.port.TaskProgressPort;
 import com.kbieum.backend.contract.value.StateId;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
@@ -33,6 +35,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -80,6 +83,10 @@ class ConversationServiceTest {
     private ConversationMessageService conversationMessageService;
     @Mock
     private ChannelEvaluationPort channelEvaluationPort;
+    @Mock
+    private HomeLocationPort homeLocationPort;
+    @Mock
+    private ReservationDraftPort reservationDraftPort;
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
     private final SessionStore sessionStore = new SessionStore(Duration.ofMinutes(30), clock);
@@ -97,7 +104,7 @@ class ConversationServiceTest {
                 new com.kbieum.backend.conversation.turn.ActionProgressStore());
         service = new ConversationService(sessionStore, sttPostprocessor, turnParser, catalogRepository,
                 taskQueueOrchestrator, actionDispatcher, ttsService, turnResultRegistry, conversationMessageService,
-                channelEvaluationPort, clock);
+                channelEvaluationPort, homeLocationPort, reservationDraftPort, clock);
         lenient().when(sttPostprocessor.postprocess(anyString()))
                 .thenAnswer(inv -> new PostprocessResult(inv.getArgument(0), inv.getArgument(0), List.of()));
         lenient().when(ttsService.synthesizeToUrl(anyString())).thenReturn(Optional.empty());
@@ -247,6 +254,39 @@ class ConversationServiceTest {
                 ArgumentCaptor.forClass(ChannelEvaluationPort.Request.class);
         verify(channelEvaluationPort, org.mockito.Mockito.atLeast(2)).evaluate(captor.capture());
         assertThat(captor.getAllValues().getLast().continueRemotely()).isTrue();
+    }
+
+    @Test
+    void 지점에서_도움받기를_고르면_거주지_기준_예약_초안을_만든다() {
+        Session session = sessionStore.create("us_1", "dev_1");
+        when(catalogRepository.findEntryActionCatalog()).thenReturn(List.of(
+                new ActionCatalogEntry("FR-S-FIN-04", "FIN_04_TRANSFER", "FIN", "송금",
+                        List.of("수취인", "금액"), List.of())));
+        when(taskProgressPort.createInstance(any(), any(), any())).thenReturn("ti_1");
+        when(turnParser.parse(any())).thenReturn(new TurnParseResult(null,
+                List.of(new TurnParseResult.TaskCandidate("FR-S-FIN-04", Map.of(), 0.9, 1)),
+                null, TurnParseResult.SafetyCategory.NORMAL, null));
+        when(channelEvaluationPort.evaluate(any())).thenReturn(Optional.of(
+                new ChannelEvaluationPort.Evaluation(52.4, true, "송금")));
+        when(homeLocationPort.findHome("us_1"))
+                .thenReturn(Optional.of(new HomeLocationPort.HomeLocation(37.0, 127.0)));
+        when(reservationDraftPort.createFromHome(
+                eq(session.getSessionId()), eq("ti_1"), eq(new com.kbieum.backend.contract.value.ProgressId("pg_1")),
+                eq(37.0), eq(127.0)))
+                .thenReturn(Optional.of(new ReservationDraftPort.DraftView(
+                        "org_1", "sl_1", OffsetDateTime.parse("2026-09-10T09:00:00+09:00"),
+                        "auto_nearest", null, false)));
+
+        Envelope suggestion = service.buildEnvelope(session, "송금해줘");
+        Envelope selected = service.buildEnvelope(session, "go_offline");
+
+        assertThat(suggestion.next().id()).isEqualTo(StateId.CHANNEL_SWITCH_SUGGESTED.value());
+        assertThat(selected.message()).isEqualTo("네, 그럼 지점에 자리 잡아드릴게요.");
+        assertThat(selected.next().id()).isEqualTo(StateId.RESERVATION_DRAFT_READY.value());
+        assertThat(selected.next().data()).containsKey("draft");
+        verify(reservationDraftPort).createFromHome(
+                eq(session.getSessionId()), eq("ti_1"),
+                eq(new com.kbieum.backend.contract.value.ProgressId("pg_1")), eq(37.0), eq(127.0));
     }
 
     @Test
