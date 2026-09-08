@@ -57,4 +57,9 @@ public class Account {
         balance = balance.subtract(amount);
         updatedAt = withdrawnAt;
     }
+
+    public void changeRepresentative(boolean representative, Instant changedAt) {
+        this.representative = representative;
+        this.updatedAt = changedAt;
+    }
 }
