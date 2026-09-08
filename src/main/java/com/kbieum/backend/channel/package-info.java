@@ -16,7 +16,7 @@
  * {@code ACTION_PROGRESS} · {@code PERSONALIZATION_PROFILE} · {@code TASK_TYPE_SUCCESS_RATE}<br>
  * Flyway 대역: <b>V2xx</b>
  *
- * <p>근거 문서: {@code ieum-spec/shared/06-domain-rules.md} · {@code docs/backend/07-channel-visit-schedule.md}
+ * <p>근거 문서: {@code docs/backend/10-channel-visit-rules.md} · {@code docs/backend/07-channel-visit-schedule.md}
 
  * <h2>의존 규칙 (R1~R5)</h2>
  * <ul>

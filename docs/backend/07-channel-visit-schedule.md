@@ -13,7 +13,7 @@
 ## 1. `channel/master` — 마스터 데이터
 
 세 테이블(`TASK_TYPE` / `TASK_STEP` / `ACTION_MASTER`)의 시드가 이 모듈 소유다.
-값은 **`ieum-spec/shared/06-domain-rules.md` 2절 표**와 **`ieum-spec/shared/07-constants.md` 1절**이 단일 출처.
+값은 **`ieum-spec/shared/06-actions-and-fields.md` 2절 표**와 **`ieum-spec/shared/07-constants.md` 1절**이 단일 출처.
 
 ⚠️ **`FR-S-FIN-07`만 2단계다.** 이 하나가 다단계 프로토콜 전체를 검증하는 유일한 케이스이므로
 **시드가 틀리면 통합 지점 ②가 통째로 막힌다.**
@@ -34,7 +34,7 @@ public TaskChannelVerdict judgeTask(List<StepVerdict> steps) { ... }
 public int difficulty(TaskType type, InterfaceRegistry registry) { ... }
 ```
 
-규칙 자체는 `ieum-spec/shared/06-domain-rules.md` 1-3절 의사코드 그대로.
+규칙 자체는 `docs/backend/10-channel-visit-rules.md` 1-3절 의사코드 그대로.
 
 ### 2-2. ⚠️ 구현 시 놓치기 쉬운 것
 
@@ -92,7 +92,7 @@ PATCH /actions/{id}/fields 로 이미 채워진 키가 다시 들어올 때마�
 ### 3-3. 계산 시점
 
 ★ **0. 진입 조건 — `TASK_TYPE.domain == 'FIN'`.** 아니면 계산 자체를 하지 않는다
-(`ieum-spec/shared/06-domain-rules.md` 1-0절). 잡담·생활 일정에는 점수가 없다.
+(`docs/backend/10-channel-visit-rules.md` 1-0절). 잡담·생활 일정에는 점수가 없다.
 
 1. 대화 시작 시점 — 정적 프로필만
 2. **진행 중 매 턴 재계산** — CHN-02는 **업무 도중 상태가 바뀔 수 있는 유일한 판정 레이어**
@@ -132,7 +132,7 @@ createInstance(userId, sessionId, taskTypeId)
 단계가 최대 2개라 비용도 없다.
 
 ### 4-2. 상태 전이
-전이표는 `ieum-spec/shared/06-domain-rules.md` 4-3절 그대로 구현한다.
+전이표는 `ieum-spec/shared/06-actions-and-fields.md` 4-3절 그대로 구현한다.
 
 ★ **핵심 세 가지**:
 1. **인증 실패는 단계 상태를 바꾸지 않는다** — `pending` 유지, 재시도 무제한
@@ -213,7 +213,7 @@ candidate = 시작 슬롯 후보
 - 실패(거주지 미등록·전 지점 만석) → 초안 없이 진행, `draft_ready: false`
 
 ### 6-2. VISIT-03 최적화 (①~④)
-알고리즘·임계값은 `ieum-spec/shared/06-domain-rules.md` 6절 그대로.
+알고리즘·임계값은 `docs/backend/10-channel-visit-rules.md` 6절 그대로.
 
 ⚠️ **구현 시 놓치기 쉬운 것**:
 - **후보 슬롯 탐색도 5-4절 기준(연속 N칸)을 그대로 따른다** — 시작 슬롯 하나의

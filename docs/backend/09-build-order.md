@@ -124,7 +124,7 @@ B: GET /reservations/draft → POST /reservations → 슬롯 −1 + 단계2 comp
 
 | # | 시나리오 | 확인 |
 |---|---|---|
-| 1 | 말벗 일정 등록 | 공감 한마디가 **업무 문장 앞에** 붙는지 / `LIFE_01_SCHEDULE` action의 `complete` **전에는 저장하지 않는지** / 장소·좌표가 저장되는지 / ★ **CHN 점수를 계산하지 않는지**(domain=LIFE — 06-domain-rules 1-0절) |
+| 1 | 말벗 일정 등록 | 공감 한마디가 **업무 문장 앞에** 붙는지 / `LIFE_01_SCHEDULE` action의 `complete` **전에는 저장하지 않는지** / 장소·좌표가 저장되는지 / ★ **CHN 점수를 계산하지 않는지**(domain=LIFE — 10-channel-visit-rules 1-0절) |
 | 2 | 음성 조회 | 5분 초과 시 `next{kind:"state", id:"REAUTH_REQUIRED"}` **선제 신호**가 오는지 / `INQUIRY_COMPLETED`의 `display` 순서 |
 | 3 | 음성 송금 (페르소나 A) | 통합 ①과 동일 |
 | **3-B** | **대면 전환 (페르소나 B)** | 재시도 1 + 혼란 1에서 **47점**으로 떨어지는지 (61 − 6 − 8) / `CHANNEL_SWITCH_SUGGESTED`에 **사유 필드가 없는지** / "계속 해보기" 후 **재제안하지 않는지** |

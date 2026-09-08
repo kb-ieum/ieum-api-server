@@ -6,7 +6,7 @@
 0. `./scripts/spec.sh` — 명세 정본(`../ieum-spec`)을 가져온다. **공통 계약은 이 저장소에 없다.**
 1. `docs/00-start-here.md` — 읽는 순서와 빠른 참조
 2. 담당 레인 문서 (`docs/backend/04` 대화 / `05`·`06` 인증·금융 / `07` 판정·방문·일정)
-3. 곁에 둘 것: `ieum-spec/shared/04-endpoints.md`(요청/응답), `ieum-spec/shared/06-domain-rules.md`(판정 규칙), `ieum-spec/shared/07-constants.md`(모든 수치), `docs/backend/03-database.md`(테이블)
+3. 곁에 둘 것: `ieum-spec/shared/04-endpoints.md`(요청/응답), `docs/backend/10-channel-visit-rules.md`(판정 규칙), `ieum-spec/shared/06-actions-and-fields.md`(action·필드), `ieum-spec/shared/07-constants.md`(모든 수치), `docs/backend/03-database.md`(테이블)
 
 ⚠️ 문서의 `ieum-spec/shared/`와 코드의 `com.kbieum.backend.contract` 패키지는 다른 것이다.
 

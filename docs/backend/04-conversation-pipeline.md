@@ -204,7 +204,7 @@ ORDER  BY t.domain, a.action_id;
 
 ★ **도메인 태그(`[FIN]`/`[LIFE]`)를 붙이는 이유**: LLM이 *"예약"*(FIN-08 상담 예약)과
 *"일정"*(LIFE-01 생활 일정)을 가르는 근거가 된다. 그리고 CHN 진입 조건
-(`ieum-spec/shared/06-domain-rules.md` 1-0절)이 같은 값을 쓰므로 **분류와 판정이 같은 출처를 본다.**
+(`docs/backend/10-channel-visit-rules.md` 1-0절)이 같은 값을 쓰므로 **분류와 판정이 같은 출처를 본다.**
 
 > ⚠️ **`domain`을 `ACTION_MASTER`에 컬럼으로 두지 않는다.** 이미 `TASK_TYPE.domain`에 있고,
 > 카탈로그는 위 조인으로 얻는다. 컬럼을 하나 더 만들면 레지스트리를 두 벌 관리하게 된다.
@@ -220,7 +220,7 @@ ORDER  BY t.domain, a.action_id;
 **사용 가능 여부는 필터가 아니라 턴 컨텍스트로 넘긴다** — LLM은 알고도 분류는 정상적으로 하고,
 실제 차단과 대화 갈래 생성은 서버의 전제조건 검사가 담당한다.
 
-전체 목록은 `ieum-spec/shared/06-domain-rules.md` 2-1절.
+전체 목록은 `ieum-spec/shared/06-actions-and-fields.md` 2-1절.
 
 ### 3-2-1. ★ 구조화 출력으로 스키마를 강제한다
 

@@ -62,7 +62,7 @@ public record ActionId(String value) { }
 
 /** 필드 하나. next{kind:"action"}의 data.fields 원소 — 순서가 계약이다. */
 public record FieldView(
-        String key,                 // ★ 영문. ieum-spec/shared/06-domain-rules.md 2-1절 카탈로그
+        String key,                 // ★ 영문. ieum-spec/shared/06-actions-and-fields.md 2-1절 카탈로그
         String label,               // 한국어. 서버가 내려준다
         String type,                // money | ref | account_no | text | date | time
                                     // | datetime | enum | place | choice | secret

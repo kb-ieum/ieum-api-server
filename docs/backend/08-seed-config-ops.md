@@ -23,7 +23,7 @@
 (난이도 가중치·기본 소요시간·`feasible`·`required_data_schema`).
 
 ### 1-2. `TASK_TYPE` / `TASK_STEP` — 업무 16종
-`ieum-spec/shared/06-domain-rules.md` 2절 표 그대로.
+`ieum-spec/shared/06-actions-and-fields.md` 2절 표 그대로.
 
 ⚠️ **`FR-S-FIN-07`만 2단계다.** 이 하나가 다단계 프로토콜 전체를 검증하는 유일한 케이스이므로
 **시드가 틀리면 통합 지점 ②가 통째로 막힌다.**

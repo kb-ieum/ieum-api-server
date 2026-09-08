@@ -34,7 +34,7 @@
 | 레인 | 담당 | 첫 문서 | 곁에 둘 것 |
 |---|---|---|---|
 | **A** 대화·인지 | `conversation/`, `nlu/` | `backend/04-conversation-pipeline.md` | `ieum-spec/shared/04-endpoints.md`(C·D절), `05-next-data-schemas.md` |
-| **B** 판정·방문·일정 | `channel/`, `visit/`, `schedule/` | `backend/07-channel-visit-schedule.md` | `ieum-spec/shared/06-domain-rules.md`, `07-constants.md` |
+| **B** 판정·방문·일정 | `channel/`, `visit/`, `schedule/` | `backend/07-channel-visit-schedule.md` | `backend/10-channel-visit-rules.md`, `ieum-spec/shared/07-constants.md` |
 | **C** 인증·금융 | `auth/`, `finance/` | `backend/05-auth.md`, `backend/06-finance.md` | `ieum-spec/shared/04-endpoints.md`(A·B절), `03-api-contract.md` 인증·에러 |
 
 그다음 `backend/03-database.md`(자기 레인 테이블) → `backend/08-seed-config-ops.md`(시드·설정)
@@ -48,7 +48,8 @@
 | 이 API 요청/응답 | `ieum-spec/shared/04-endpoints.md` |
 | `next`로 무엇을 내려보내나 (`action`/`state`, `voice_confirm`) | `ieum-spec/shared/05-next-data-schemas.md` |
 | 상태값·enum·action ID·에러 코드 | `ieum-spec/shared/02-glossary-and-ids.md` |
-| 채널 판정·개인화 점수·방문 최적화 규칙 | `ieum-spec/shared/06-domain-rules.md` |
+| 채널 판정·개인화 점수·방문 최적화 규칙 | `backend/10-channel-visit-rules.md` |
+| 업무유형 마스터·필드 키·action 프로토콜 | `ieum-spec/shared/06-actions-and-fields.md` |
 | 이거 진짜 만드나, 목인가 | `ieum-spec/shared/08-scope-and-mocks.md` |
 | 이 동작에 확인/인증이 필요한가 | `ieum-spec/shared/09-policies.md` · `backend/05-auth.md` |
 | 왜 그렇게 정했나 (설계 근거·ERD 상세) | `ieum-spec/notion/` — 원고 27k줄 |

@@ -20,7 +20,8 @@ labels: spec-change
 - [ ] `ieum-spec/shared/03-api-contract.md`
 - [ ] `ieum-spec/shared/04-endpoints.md`
 - [ ] `ieum-spec/shared/05-next-data-schemas.md`
-- [ ] `ieum-spec/shared/06-domain-rules.md`
+- [ ] `ieum-spec/shared/06-actions-and-fields.md`
+- [ ] `docs/backend/10-channel-visit-rules.md`
 - [ ] `ieum-spec/shared/07-constants.md`
 - [ ] `ieum-spec/shared/08-scope-and-mocks.md`
 - [ ] `ieum-spec/shared/09-policies.md`

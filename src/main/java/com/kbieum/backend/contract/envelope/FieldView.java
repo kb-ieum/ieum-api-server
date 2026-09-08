@@ -13,7 +13,7 @@ import java.util.List;
  */
 public record FieldView(
 
-        /** ★ 영문 스네이크. 카탈로그의 단일 출처는 ieum-spec/shared/06-domain-rules.md 2-1절. */
+        /** ★ 영문 스네이크. 카탈로그의 단일 출처는 ieum-spec/shared/06-actions-and-fields.md 2-1절. */
         String key,
 
         /** 한국어. 서버가 내려준다 — API 계약에 한글 키가 생기지 않게 하기 위해. */
