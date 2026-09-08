@@ -38,4 +38,37 @@ public class FinancialTransaction {
     private BigDecimal balanceAfter;
 
     protected FinancialTransaction() {}
+
+    public FinancialTransaction(String transactionId, String accountId, String taskInstanceId,
+                                String idempotencyKey, BigDecimal amount, String counterpartyName,
+                                String memo, Instant transactedAt) {
+        this.transactionId = transactionId;
+        this.accountId = accountId;
+        this.taskInstanceId = taskInstanceId;
+        this.idempotencyKey = idempotencyKey;
+        this.status = TransactionStatus.pending;
+        this.transactionType = "이체";
+        this.amount = amount;
+        this.counterpartyName = counterpartyName;
+        this.memo = memo;
+        this.transactedAt = transactedAt;
+    }
+
+    public void complete(BigDecimal balanceAfter, Instant completedAt) {
+        status = TransactionStatus.completed;
+        this.balanceAfter = balanceAfter;
+        transactedAt = completedAt;
+    }
+
+    public void fail(Instant failedAt) {
+        status = TransactionStatus.failed;
+        balanceAfter = null;
+        transactedAt = failedAt;
+    }
+
+    public void markUnknown(Instant checkedAt) {
+        status = TransactionStatus.unknown;
+        balanceAfter = null;
+        transactedAt = checkedAt;
+    }
 }
