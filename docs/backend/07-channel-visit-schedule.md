@@ -41,7 +41,7 @@ public int difficulty(TaskType type, InterfaceRegistry registry) { ... }
 | 항목 | 주의 |
 |---|---|
 | `FR-S-FIN-08~10` | **규칙을 적용하지 않고 항상 `완전대면`을 반환한다.** 규칙대로 계산하면 "예약 접수" 단계가 비대면으로 나온다 — 서비스 범위의 설계 결정이지 규칙의 결과가 아니다 |
-| 전체 난이도 | `Σ슬롯개수 + Σ인터페이스난이도`. **이중으로 더하는 게 아니다** (2-4절 주석 참고) |
+| 전체 난이도 | `Σ(필수 필드 개수) + Σ(필드 타입 난이도) + Σ(게이트 난이도)`. 실값은 `ieum-spec/shared/07-constants.md` 1절, 계산식은 `backend/10-channel-visit-rules.md` 1-4절 |
 | `channel_verdict` 캐시 | 🔲 컬럼에 저장할지 매번 계산할지 미확정. **저장하면 마스터 변경 시 재계산/무효화 로직이 필요하다** |
 | 필드 개수 | `ACTION_MASTER.field_schema`에서 **유도**한다 (필수 필드만). 컬럼으로 이중 저장하지 않는다 |
 
@@ -193,7 +193,7 @@ candidate = 시작 슬롯 후보
 **이 판단은 한 곳에서만 구현하고 아래 세 지점이 전부 그것을 호출한다** — 로직이
 갈라지면 한쪽만 고치고 잊는 사고가 난다:
 - `FR-C-VISIT-02` 초안 자동 생성 (6-1절)
-- `FR-S-VISIT-03` 최적화 후보 탐색 (6-2절, `channel-visit-logic.md` 5-3의
+- `FR-S-VISIT-03` 최적화 후보 탐색 (`backend/10-channel-visit-rules.md` 6-2절의
   `예약_가능_슬롯_조회`)
 - `PATCH /reservations/draft`로 슬롯을 직접 바꿀 때
 
@@ -281,7 +281,7 @@ POST /reservations { step_progress_id, org_id, slot_id }   # slot_id = 시작 �
 덮어쓰지 않게 하기 위해.
 
 ### 7-4. 장소
-장소가 언급되는 개인 일정은 `ADDRESS` 인터페이스로 확정해 `address_id`로 저장한다.
+장소가 언급되는 개인 일정은 필드 타입 `place`로 확정해 `address_id`로 저장한다.
 **해커톤은 지오코딩 없이 좌표 하드코딩 매핑.**
 이 좌표가 **VISIT-03의 입력**이 된다.
 

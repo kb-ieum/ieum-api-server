@@ -35,9 +35,9 @@
 ### 레인별 첫 문서
 | 레인 | 담당 | 첫 문서 | 곁에 둘 것 |
 |---|---|---|---|
-| **A** 대화·인지 | `conversation/`, `nlu/` | `backend/04-conversation-pipeline.md` | `ieum-spec/shared/04-endpoints.md`(C·D절), `05-next-data-schemas.md` |
+| **A** 대화·인지 | `conversation/`, `nlu/` | `backend/04-conversation-pipeline.md` | `ieum-spec/shared/04-endpoints.md`(3·3-B절), `05-next-data-schemas.md` |
 | **B** 판정·방문·일정 | `channel/`, `visit/`, `schedule/` | `backend/07-channel-visit-schedule.md` | `backend/10-channel-visit-rules.md`, `ieum-spec/shared/07-constants.md` |
-| **C** 인증·금융 | `auth/`, `finance/` | `backend/05-auth.md`, `backend/06-finance.md` | `ieum-spec/shared/04-endpoints.md`(A·B절), `03-api-contract.md` 인증·에러 |
+| **C** 인증·금융 | `auth/`, `finance/` | `backend/05-auth.md`, `backend/06-finance.md` | `ieum-spec/shared/04-endpoints.md`(1·2절), `03-api-contract.md` 인증·에러 |
 
 그다음 `backend/03-database.md`(자기 레인 테이블) → `backend/08-seed-config-ops.md`(시드·설정)
 → `backend/09-build-order.md`(Day 0 → 병렬 → 통합 지점 2개 → 완료 기준).

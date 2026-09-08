@@ -60,7 +60,7 @@ management.endpoints.web.exposure.include: health,info
 ┌──────────────────────────────────────────────────────────┐
 │ Flutter 앱 (시니어 전용)                                    │
 │  · 온디바이스 STT → 서버로는 오디오가 아니라 텍스트만 전송    │
-│  · 인터페이스 신호 핸들러                                    │
+│  · action 신호 핸들러                                        │
 └──────────────┬───────────────────────────────────────────┘
                │ HTTPS (REST + 폴링) · FCM 수신
                │ 요청 본문 = 발화 텍스트
@@ -258,7 +258,7 @@ POST /conversations/messages          → conversation/api  (A 소유) ─┘
 | FR | `FR-C-CHN-01~03`, `FR-C-VISIT-01~02`, `FR-S-VISIT-03~04`, `FR-S-LIFE-01/02/04`, `FR-S-FIN-13` |
 | 문서 | `07-channel-visit-schedule.md`, `shared/06`, `shared/07` 1~5·8절 |
 | 외부 의존 | FCM (지오코딩은 범위 밖 — 좌표 하드코딩) |
-| 소유 테이블 | `TASK_*`, `INTERFACE_*`, `PLACE`, `ORGANIZATION`, `ORG_*`, `RESERVATION`, `LIFE_SCHEDULE`, `SCHEDULE_NOTIFICATION`, `PERSONALIZATION_*` |
+| 소유 테이블 | `TASK_*`, `ACTION_MASTER`, `ACTION_PROGRESS`, `PLACE`, `ORGANIZATION`, `ORG_*`, `RESERVATION`, `LIFE_SCHEDULE`, `SCHEDULE_NOTIFICATION`, `PERSONALIZATION_*` |
 | 특징 | **발표의 차별점 두 개가 전부 여기 있다.** 순수 룰이라 단위 테스트로 검증하기 쉽다 |
 
 ### 레인 C — 인증·금융

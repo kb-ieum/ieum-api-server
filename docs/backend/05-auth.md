@@ -148,7 +148,8 @@ SMS 검증과 가입/로그인이 **별개 요청**인데 그 사이에 "이 번
 것이 필요하다. **전화번호를 다시 보내게 하면 검증을 건너뛴 가입이 가능해진다.**
 
 ### 6-2. ⚠️ 데모 우회로
-`app.sms.bypass-code: "000000"` — 로컬·데모 프로파일에서만 고정 코드를 통과시킨다.
+`app.sms.bypass-code` — **데모 프로파일에서만** 기본으로 `000000`이 켜져 있다.
+로컬은 기본이 빈 값이라 실제 SOLAPI로 발송한다(`application-local.yaml`).
 운영 프로파일에서는 꺼진다. **실제 SOLAPI로 보내면 시연 기기로 문자를 받아야 하고 통신
 상태에 데모가 걸린다.**
 
@@ -235,3 +236,46 @@ SOLAPI는 등록된 발신번호로만 발송한다. **안 돼 있으면 회원�
 - [ ] 생체 challenge 발급(60초) + Android Keystore 공개키 서명 검증
 - [ ] 계좌 연동 2단계 동의 → `ACCOUNT_CONSENT` 2 row
 - [ ] **실패 카운트를 세지 않는지 확인** (잠금 로직이 실수로 들어가지 않았는지)
+
+---
+
+## 10. 구현에서 확정된 것 (2026-09-07)
+
+이슈 19·32 작업에서 코드로 확정됐는데 문서에 없던 것들이다.
+**와이어에 나가는 것(전화번호 형식·재발송 에러 코드·SOLAPI 실패 구분·`X-Device-Id`)은
+`ieum-spec/shared/04-endpoints.md` 1-1절로 올렸다.** 여기는 서버 내부 쪽만 적는다.
+
+### 10-1. 인증 영속 구조 (`V301`·`V303`)
+
+| 항목 | 확정 |
+|---|---|
+| `USER` 물리명 | `"user"` — PostgreSQL 예약어라 SQL·JPA 양쪽에서 인용한 소문자 이름 |
+| 문자열 컬럼 | 길이 제한 없이 `TEXT`. 명세가 길이를 정하지 않았다 |
+| UNIQUE | 전화번호 · Access Token 해시 · Refresh Token 해시 각각 |
+| credential 중복 | `UNIQUE(device_id, credential_type)` — 기기당 타입별 한 행 |
+| 소유자 정합성 | credential·session의 사용자와 기기 소유자가 일치하도록 **복합 FK**로 검증 |
+| 토큰 저장 | 원문을 저장하지 않는다. **SHA-256 해시**만 저장 |
+| `expires_at` | **Refresh Token 만료 시각**이다. Access Token 만료는 JWT claim으로 검증 |
+| NULL 허용 | `last_used_at`, `last_sensitive_auth_at` — 최초 인증 전 상태 |
+| 삭제 | **자동 CASCADE를 쓰지 않는다.** 사용자·기기 삭제 흐름에서 명시적으로 처리 |
+| 생체 공개키 교체 | Android Keystore 키 무효화·재설치 시 기존 BIOMETRIC credential의 공개키를 교체한다 |
+| PIN | 호출자가 BCrypt로 변환한 값만 엔티티에 전달한다 (엔티티가 해싱하지 않는다) |
+
+🔲 `USER.representative_account_id` — 대상 테이블(ACCOUNT)이 아직 없어 FK 미적용.
+   생성 후 새 레인 C 마이그레이션에서 추가한다.
+   (`home_address_id`는 `V303`에서 `address` 테이블과 함께 FK가 걸렸다.)
+🔲 `conversation_session.user_id` FK — 기존 데이터·테스트 fixture를 먼저 맞춘 뒤 추가한다.
+
+### 10-2. SMS 인증번호 — 서버 내부 판단
+
+- **OTP·ticket은 인메모리다** (`ConcurrentHashMap` + 주입받은 `Clock`). 소유 테이블이 없다.
+- **nurigo SDK에 타임아웃 설정 API가 없다.** SDK가 내부에서 만드는 `OkHttpClient`에 손댈 수
+  없어 `SolapiClient`가 별도 스레드에서 호출하고 `Future.get(app.sms.timeout)`으로 바깥에서
+  시간을 강제한다.
+- **`bypass-code`가 설정돼 있으면 실제 발송만 생략한다.** OTP 자체는 평소처럼 생성·저장하고,
+  `verify()`에서 실제 코드와 bypass 코드를 둘 다 허용한다.
+- **전역 `@RestControllerAdvice`가 아직 없어**(`backend/01-architecture.md` 7절, `common/`
+  소유자 미지정) `SmsController`에 로컬 `@ExceptionHandler(ApiException.class)`를 뒀다.
+  전역 advice가 생기면 지운다. 같은 이유로 Bean Validation(`@Valid`)을 쓰지 않고
+  `SmsService`가 `ApiException`으로 직접 던진다.
+

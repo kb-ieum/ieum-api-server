@@ -251,11 +251,13 @@ public record Money(long won) {
 /** TASK_STEP_PROGRESS.progress_id. ★ 그대로 멱등성 키로 쓰인다. */
 public record ProgressId(String value) { }
 
-/** 인터페이스 레지스트리 ID (닫힌 집합 8종) */
-public enum GateActionId {   // ACTION_MASTER 중 family='GATE'
-    INFO_INPUT, PLACE_SEARCH, ADDRESS,          // 값 채움
-    SELF_AUTH, PHONE_VERIFY, CERT_AUTH,         // 인증/게이트
-    VIDEO_CALL, E_SIGNATURE                     // 미구현
+/** action ID (닫힌 집합 23 = 게이트 6 + 업무 단계 17) */
+public enum ActionId {
+    // family='GATE' — 6개. INFO_INPUT / ADDRESS 는 action 이 아니라 필드 타입이다
+    SELF_AUTH, PHONE_VERIFY, PLACE_SEARCH,
+    CERT_AUTH, VIDEO_CALL, E_SIGNATURE,         // 뒤 3개는 해커톤 범위 밖
+    // family='TASK_STEP' — 17개. 목록은 ieum-spec/shared/06-actions-and-fields.md 2절
+    FIN_01_INQUIRY_ACCOUNT, /* ... */ LIFE_04_SCHEDULE_EDIT
 }
 
 /**
@@ -293,8 +295,11 @@ public enum ErrorCode {
     AUTH_FAILED(401),          // ★ 재시도 무제한 — 계정을 잠그지 않는다
     CONSENT_REQUIRED(403),     // ★ 계좌 등록 자체가 없을 때만. 출금동의 없음은 대화 응답
     NOT_FOUND(404),
+    FIELDS_INCOMPLETE(400),    // ★ POST /actions/{id}/complete 에 필수 필드가 덜 찼을 때
     SLOT_UNAVAILABLE(409),
     ACTION_ALREADY_COMPLETED(409),
+    RESERVATION_ALREADY_CANCELLED(409),
+    FAVORITE_ALIAS_DUPLICATE(409),
     UPSTREAM_ERROR(502),
     UPSTREAM_TIMEOUT(504),
     INTERNAL_ERROR(500);
