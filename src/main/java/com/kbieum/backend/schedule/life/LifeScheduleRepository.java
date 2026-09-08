@@ -16,6 +16,24 @@ public class LifeScheduleRepository {
 
     private final JdbcTemplate jdbcTemplate;
 
+    public LifeSchedule createManual(
+            String scheduleId,
+            String userId,
+            String title,
+            LocalDate eventDate,
+            LocalTime eventTime,
+            String addressId
+    ) {
+        jdbcTemplate.update("""
+                INSERT INTO life_schedule
+                    (schedule_id, user_id, category, title, event_date, event_time,
+                     source, address_id)
+                VALUES (?, ?, ?, ?, ?, ?, 'manual', ?)
+                ON CONFLICT (schedule_id) DO NOTHING
+                """, scheduleId, userId, title, title, eventDate, eventTime, addressId);
+        return findById(userId, scheduleId);
+    }
+
     public List<LifeSchedule> findAll(String userId, LocalDate from) {
         return jdbcTemplate.query("""
                 SELECT ls.schedule_id, ls.user_id, ls.category, ls.title,

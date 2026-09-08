@@ -24,6 +24,24 @@ class LifeScheduleRepositoryTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
+    void 수동일정을_등록하고_같은ID의_재호출은_중복생성하지않는다() {
+        LifeSchedule first = repository.createManual(
+                "sc_action", "user_schedule", "병원", LocalDate.of(2099, 9, 15),
+                LocalTime.of(15, 0), "ad_hospital");
+        LifeSchedule retried = repository.createManual(
+                "sc_action", "user_schedule", "바뀌면 안 됨", LocalDate.of(2099, 9, 16),
+                null, null);
+
+        assertThat(first.source()).isEqualTo("manual");
+        assertThat(first.category()).isEqualTo("병원");
+        assertThat(first.addressId()).isEqualTo("ad_hospital");
+        assertThat(retried.title()).isEqualTo("병원");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM life_schedule WHERE schedule_id = 'sc_action'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
     void 일정은_날짜와_시각순으로_조회되고_시각없는일정은_같은날의_뒤에온다() {
         insert("sc_no_time", "병원", "병원", LocalDate.of(2099, 9, 15), null, "manual");
         insert("sc_morning", "약속", "경조사", LocalDate.of(2099, 9, 15),
