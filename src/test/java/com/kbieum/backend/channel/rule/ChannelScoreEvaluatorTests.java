@@ -68,8 +68,8 @@ class ChannelScoreEvaluatorTests {
     }
 
     @Test
-    void 음수신호와_잘못된_단계를_거부한다() {
+    void 음수신호는_거부하고_plan에_없는_단계는_건너뛴다() {
         assertThatIllegalArgumentException().isThrownBy(() -> new Signals(-1, 0, 0));
-        assertThatIllegalArgumentException().isThrownBy(() -> evaluator.evaluate(transferPlan, "unknown", 40, new Signals(0, 0, 0), false));
+        assertThat(evaluator.evaluate(transferPlan, "unknown", 40, new Signals(0, 0, 0), false)).isEmpty();
     }
 }

@@ -24,6 +24,9 @@ public final class ResponseTemplates {
     public static final String GREETING = "네, 말씀하세요.";
     public static final String SESSION_END = "네, 또 필요하시면 불러 주세요.";
 
+    // ── 통장 개설 ────────────────────────────────────────────────────────
+    public static final String ACCOUNT_OPENING = "통장 개설을 도와드릴게요.";
+
     // ── 일정 등록 (말벗 분기) ──────────────────────────────────────────
     public static String scheduleConfirmPrompt(String scheduleSummary) {
         return scheduleSummary + ", 제가 잊지 않게 일정에 적어둘까요?";
