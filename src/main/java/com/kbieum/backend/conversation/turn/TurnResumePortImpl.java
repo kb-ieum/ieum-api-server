@@ -27,9 +27,9 @@ public class TurnResumePortImpl implements TurnResumePort {
     public String resume(String sessionId, ActionProgressId actionProgressId, ActionOutcome outcome) {
         String requestId = "rq_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
 
-        // ★ action이 끝났고(next 표시할 것이 없음) 다음 진행할 것도 없으면 context를 비운다 —
-        //   앱은 context가 빠진 것을 "이 화면을 닫아도 된다"는 신호로 읽는다.
-        boolean noMoreProgress = outcome.status() == ActionOutcome.Status.COMPLETED && outcome.next() == null;
+        // ★ 완료 결과를 표시하는 state가 있더라도 action 자체는 끝났으므로 context를 비운다 —
+        //   앱은 context가 빠진 것을 "업무 입력 화면을 닫아도 된다"는 신호로 읽는다.
+        boolean noMoreProgress = outcome.status() == ActionOutcome.Status.COMPLETED;
         TurnContext context = noMoreProgress ? null : new TurnContext(actionProgressId);
 
         Envelope envelope = new Envelope(outcome.message(), null, outcome.next(), context);

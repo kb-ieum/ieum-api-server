@@ -409,7 +409,8 @@ public class ConversationService {
                     actionProgressId, taskInstanceId, progressId, fields, Map.of());
             ActionOutcome outcome = actionDispatcher.dispatch(actionId, request);
             String message = ResponseAssembler.assemble(empathyLine, outcome.message());
-            boolean noMoreProgress = outcome.status() == ActionOutcome.Status.COMPLETED && outcome.next() == null;
+            // ★ #134 — COMPLETED면 next()가 실려 있어도(예: 송금 완료 상태 응답) 진행중 업무는 끝난 것으로 본다.
+            boolean noMoreProgress = outcome.status() == ActionOutcome.Status.COMPLETED;
             ActionProgressId nextProgressId = actionProgressId;
             if (outcome.status() == ActionOutcome.Status.AWAITING_GATE && outcome.next() != null) {
                 nextProgressId = taskQueueOrchestrator.createGate(actionProgressId, ActionId.valueOf(outcome.next().id()));
