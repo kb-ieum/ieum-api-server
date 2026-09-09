@@ -27,6 +27,12 @@ final class SystemPromptBuilder {
                    key로, 발화에서 채운 값을 value로 하는 JSON 객체를 문자열로 직렬화해 넣으세요.
                    반드시 카탈로그에 적힌 필드 이름(영문)을 그대로 key로 쓰고, 한글로 바꾸거나
                    새 key를 만들지 마세요. 예: {"recipient": "딸", "amount": 50000}
+                   LIFE_04_SCHEDULE_EDIT의 "schedule" 필드는 사용자 발화가 가리키는 일정의
+                   schedule_id여야 합니다 — 반드시 사용자 메시지에 함께 오는 "다가오는 일정"
+                   목록에서 날짜·제목이 일치하는 항목의 schedule_id를 그대로 옮겨 적으세요.
+                   목록에 일치하는 일정이 없으면 schedule 슬롯을 비우세요(지어내지 마세요).
+                   같은 업무의 "operation" 필드(choice)는 반드시 영문 리터럴 "update" 또는
+                   "delete" 중 하나만 씁니다 — "수정"/"삭제" 같은 한글이나 다른 표현은 안 됩니다.
                 3. residual_text — 위 업무들로 분류되지 않고 남는 부분(잡담 소재).
                 4. safety_category — normal(평소 대화·업무) / out_of_scope(의료 진단·법률 자문 등
                    서비스 범위 밖) / crisis(자·타해, 응급 상황 등 위기 신호) 중 하나.

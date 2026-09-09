@@ -1,15 +1,21 @@
 package com.kbieum.backend.conversation.api;
 
 import com.kbieum.backend.contract.action.ActionId;
+import com.kbieum.backend.contract.action.ActionHandler;
+import com.kbieum.backend.contract.action.ActionOutcome;
+import com.kbieum.backend.contract.action.ActionRequest;
 import com.kbieum.backend.contract.envelope.Envelope;
 import com.kbieum.backend.contract.port.ChannelEvaluationPort;
+import com.kbieum.backend.contract.port.SchedulePort;
 import com.kbieum.backend.contract.port.TaskProgressPort;
 import com.kbieum.backend.contract.value.StateId;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
 import com.kbieum.backend.conversation.message.MessageStatus;
 import com.kbieum.backend.conversation.session.Session;
+import com.kbieum.backend.conversation.session.QueueItemStatus;
 import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.conversation.turn.ActionDispatcher;
+import com.kbieum.backend.conversation.turn.ActionProgressStore;
 import com.kbieum.backend.conversation.turn.ResponseTemplates;
 import com.kbieum.backend.conversation.turn.TaskQueueOrchestrator;
 import com.kbieum.backend.conversation.turn.TurnResultRegistry;
@@ -80,6 +86,8 @@ class ConversationServiceTest {
     private ConversationMessageService conversationMessageService;
     @Mock
     private ChannelEvaluationPort channelEvaluationPort;
+    @Mock
+    private SchedulePort schedulePort;
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
     private final SessionStore sessionStore = new SessionStore(Duration.ofMinutes(30), clock);
@@ -89,15 +97,17 @@ class ConversationServiceTest {
     // ★ Mockito가 @Mock 필드를 채우는 시점이 필드 초기화보다 뒤라서(MockitoExtension은
     //   beforeEach 콜백에서 주입한다), taskProgressPort를 쓰는 이 협력 객체는 setUp()에서 만든다.
     private TaskQueueOrchestrator taskQueueOrchestrator;
+    private ActionProgressStore actionProgressStore;
     private ConversationService service;
 
     @BeforeEach
     void setUp() {
-        taskQueueOrchestrator = new TaskQueueOrchestrator(taskProgressPort,
-                new com.kbieum.backend.conversation.turn.ActionProgressStore());
+        actionProgressStore = new ActionProgressStore();
+        taskQueueOrchestrator = new TaskQueueOrchestrator(taskProgressPort, actionProgressStore);
+        lenient().when(schedulePort.findUpcoming(any(), any())).thenReturn(List.of());
         service = new ConversationService(sessionStore, sttPostprocessor, turnParser, catalogRepository,
                 taskQueueOrchestrator, actionDispatcher, ttsService, turnResultRegistry, conversationMessageService,
-                channelEvaluationPort, clock);
+                channelEvaluationPort, schedulePort, clock, actionProgressStore);
         lenient().when(sttPostprocessor.postprocess(anyString()))
                 .thenAnswer(inv -> new PostprocessResult(inv.getArgument(0), inv.getArgument(0), List.of()));
         lenient().when(ttsService.synthesizeToUrl(anyString())).thenReturn(Optional.empty());
@@ -300,6 +310,157 @@ class ConversationServiceTest {
         TurnPollResponse response = service.poll("rq_no_such_thing");
 
         assertThat(response.status()).isEqualTo(TurnPollResponse.Status.FAILED);
+    }
+
+    // ── 큐-이어가기 재설계(옵션 1+3): 버튼형 확인 + 완료 시점 1회 질문 ──────────────────
+
+    @Test
+    void 업무가_완료되면_큐에_다음_업무가_있어도_바로_승격하지_않고_버튼_확인부터_받는다() {
+        Session session = sessionStore.create("dev_1");
+        when(catalogRepository.findEntryActionCatalog()).thenReturn(List.of(
+                new ActionCatalogEntry("FR-S-FIN-04", "FIN_04_TRANSFER", "FIN", "송금",
+                        List.of("수취인", "금액"), List.of()),
+                new ActionCatalogEntry("FR-S-FIN-05", "FIN_05_BILLPAY", "FIN", "공과금 납부",
+                        List.of("납부처", "금액"), List.of())));
+        when(taskProgressPort.createInstance(any(), any(), any())).thenReturn("ti_1");
+        ActionDispatcher dispatcher = new ActionDispatcher(List.of(
+                fixedHandler(ActionId.FIN_04_TRANSFER, ActionOutcome.Status.COMPLETED, "송금했어요")));
+        ConversationService localService = new ConversationService(sessionStore, sttPostprocessor, turnParser,
+                catalogRepository, taskQueueOrchestrator, dispatcher, ttsService, turnResultRegistry,
+                conversationMessageService, channelEvaluationPort, schedulePort, clock, actionProgressStore);
+        when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(
+                new TurnParseResult.TaskCandidate("FR-S-FIN-04", Map.of(), 0.9, 1),
+                new TurnParseResult.TaskCandidate("FR-S-FIN-05", Map.of(), 0.9, 2)),
+                null, TurnParseResult.SafetyCategory.NORMAL, null));
+
+        Envelope envelope = localService.buildEnvelope(session, "송금하고 공과금도 내줘");
+
+        // ★ 옵션 1 — 버튼 옵션이 실린 새 state, 옵션 3 — 완료(idle) 시점에만 묻는다
+        assertThat(envelope.next().id()).isEqualTo(StateId.QUEUE_NEXT_SUGGESTED.value());
+        assertThat(envelope.next().data()).containsEntry("task_summary", "공과금 납부");
+        assertThat(envelope.message()).contains(ResponseTemplates.queueNextTask("공과금 납부"));
+        assertThat(session.getInProgressQueueItemId()).isNull(); // ★ 자동 승격하지 않았다
+        assertThat(session.getTaskQueue()).anySatisfy(item ->
+                assertThat(item.status()).isEqualTo(QueueItemStatus.PENDING));
+    }
+
+    @Test
+    void 확인에서_이어서_한다고_답하면_그때_승격해서_다음_업무를_진행한다() {
+        Session session = sessionStore.create("dev_1");
+        when(catalogRepository.findEntryActionCatalog()).thenReturn(List.of(
+                new ActionCatalogEntry("FR-S-FIN-04", "FIN_04_TRANSFER", "FIN", "송금",
+                        List.of("수취인", "금액"), List.of()),
+                new ActionCatalogEntry("FR-S-FIN-05", "FIN_05_BILLPAY", "FIN", "공과금 납부",
+                        List.of("납부처", "금액"), List.of())));
+        when(taskProgressPort.createInstance(any(), any(), any())).thenReturn("ti_1", "ti_2");
+        ActionDispatcher dispatcher = new ActionDispatcher(List.of(
+                fixedHandler(ActionId.FIN_04_TRANSFER, ActionOutcome.Status.COMPLETED, "송금했어요"),
+                fixedHandler(ActionId.FIN_05_BILLPAY, ActionOutcome.Status.COMPLETED, "공과금 냈어요")));
+        ConversationService localService = new ConversationService(sessionStore, sttPostprocessor, turnParser,
+                catalogRepository, taskQueueOrchestrator, dispatcher, ttsService, turnResultRegistry,
+                conversationMessageService, channelEvaluationPort, schedulePort, clock, actionProgressStore);
+        when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(
+                new TurnParseResult.TaskCandidate("FR-S-FIN-04", Map.of(), 0.9, 1),
+                new TurnParseResult.TaskCandidate("FR-S-FIN-05", Map.of(), 0.9, 2)),
+                null, TurnParseResult.SafetyCategory.NORMAL, null));
+        localService.buildEnvelope(session, "송금하고 공과금도 내줘");
+
+        Envelope followUp = localService.buildEnvelope(session, "네, 이어서 할게요"); // 버튼 라벨 그대로 답한 경우
+
+        assertThat(followUp.message()).contains("공과금 냈어요");
+        assertThat(followUp.next()).isNull();
+        assertThat(session.getInProgressQueueItemId()).isNull(); // 그마저 바로 끝나서 다시 idle
+    }
+
+    @Test
+    void 진행중_업무_도중_새_후보가_들어오면_묻지_않고_큐에만_담아둔다() {
+        Session session = sessionStore.create("dev_1");
+        when(catalogRepository.findEntryActionCatalog()).thenReturn(List.of(
+                new ActionCatalogEntry("FR-S-FIN-04", "FIN_04_TRANSFER", "FIN", "송금",
+                        List.of("수취인", "금액"), List.of()),
+                new ActionCatalogEntry("FR-S-FIN-05", "FIN_05_BILLPAY", "FIN", "공과금 납부",
+                        List.of("납부처", "금액"), List.of())));
+        when(taskProgressPort.createInstance(any(), any(), any())).thenReturn("ti_1");
+        ActionDispatcher dispatcher = new ActionDispatcher(List.of(
+                fixedHandler(ActionId.FIN_04_TRANSFER, ActionOutcome.Status.AWAITING_INPUT, "얼마 보내드릴까요?")));
+        ConversationService localService = new ConversationService(sessionStore, sttPostprocessor, turnParser,
+                catalogRepository, taskQueueOrchestrator, dispatcher, ttsService, turnResultRegistry,
+                conversationMessageService, channelEvaluationPort, schedulePort, clock, actionProgressStore);
+        when(turnParser.parse(any()))
+                .thenReturn(new TurnParseResult(null,
+                        List.of(new TurnParseResult.TaskCandidate("FR-S-FIN-04", Map.of(), 0.9, 1)),
+                        null, TurnParseResult.SafetyCategory.NORMAL, null))
+                .thenReturn(new TurnParseResult(null,
+                        List.of(new TurnParseResult.TaskCandidate("FR-S-FIN-05", Map.of(), 0.9, 1)),
+                        null, TurnParseResult.SafetyCategory.NORMAL, null));
+        localService.buildEnvelope(session, "송금해줘");
+
+        Envelope second = localService.buildEnvelope(session, "공과금도 내야 하는데");
+
+        assertThat(second.message()).isEqualTo(ResponseTemplates.queueTaskWillContinue("공과금 납부"));
+        assertThat(second.next()).isNull();
+        assertThat(session.getLastSystemQuestion()).isNull(); // ★ 업무 도중에는 되묻지 않는다
+    }
+
+    @Test
+    void 진행중인_업무의_슬롯_답변이_들어오면_큐에_쌓지_않고_그_업무를_이어간다() {
+        Session session = sessionStore.create("dev_1");
+        when(catalogRepository.findEntryActionCatalog()).thenReturn(List.of(
+                new ActionCatalogEntry("FR-S-FIN-04", "FIN_04_TRANSFER", "FIN", "송금",
+                        List.of("수취인", "금액"), List.of())));
+        when(taskProgressPort.createInstance(any(), any(), any())).thenReturn("ti_1");
+        java.util.concurrent.atomic.AtomicReference<Map<String, Object>> receivedFields = new java.util.concurrent.atomic.AtomicReference<>();
+        ActionDispatcher dispatcher = new ActionDispatcher(List.of(new ActionHandler() {
+            @Override
+            public ActionId supports() {
+                return ActionId.FIN_04_TRANSFER;
+            }
+
+            @Override
+            public ActionOutcome complete(ActionRequest request) {
+                if (request.fields().containsKey("recipient") && request.fields().containsKey("amount")) {
+                    receivedFields.set(request.fields());
+                    return new ActionOutcome(ActionOutcome.Status.COMPLETED, "50,000원 보냈어요", null, List.of());
+                }
+                return new ActionOutcome(ActionOutcome.Status.AWAITING_INPUT, "송금 정보를 확인해 주세요.", null,
+                        List.of("recipient", "amount"));
+            }
+        }));
+        ConversationService localService = new ConversationService(sessionStore, sttPostprocessor, turnParser,
+                catalogRepository, taskQueueOrchestrator, dispatcher, ttsService, turnResultRegistry,
+                conversationMessageService, channelEvaluationPort, schedulePort, clock, actionProgressStore);
+        when(turnParser.parse(any()))
+                .thenReturn(new TurnParseResult(null,
+                        List.of(new TurnParseResult.TaskCandidate("FR-S-FIN-04", Map.of(), 0.9, 1)),
+                        null, TurnParseResult.SafetyCategory.NORMAL, null))
+                .thenReturn(new TurnParseResult(null,
+                        List.of(new TurnParseResult.TaskCandidate("FR-S-FIN-04",
+                                Map.of("recipient", "엄마", "amount", 50000), 0.9, 1)),
+                        null, TurnParseResult.SafetyCategory.NORMAL, null));
+        localService.buildEnvelope(session, "송금을 해야될거 같아");
+
+        Envelope second = localService.buildEnvelope(session, "엄마한테, 5만원");
+
+        // ★ 버그였던 지점: 큐에 새로 쌓여 "지금 하시는 일 끝나면 이어서" 문구가 나가면 안 되고,
+        //   같은 업무가 채워진 필드로 이어져 완료돼야 한다.
+        assertThat(second.message()).isEqualTo("50,000원 보냈어요");
+        assertThat(receivedFields.get()).containsEntry("recipient", "엄마").containsEntry("amount", 50000);
+        assertThat(session.getTaskQueue()).hasSize(1); // 새 큐 항목이 추가로 생기지 않았다
+        assertThat(session.getInProgressQueueItemId()).isNull(); // COMPLETED로 끝나 idle로 돌아왔다
+    }
+
+    private static ActionHandler fixedHandler(ActionId actionId, ActionOutcome.Status status, String message) {
+        return new ActionHandler() {
+            @Override
+            public ActionId supports() {
+                return actionId;
+            }
+
+            @Override
+            public ActionOutcome complete(ActionRequest request) {
+                return new ActionOutcome(status, message, null, List.of());
+            }
+        };
     }
 
     private TurnPollResponse awaitReady(String requestId) throws InterruptedException {

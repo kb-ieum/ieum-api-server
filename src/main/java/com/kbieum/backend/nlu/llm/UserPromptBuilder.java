@@ -1,5 +1,6 @@
 package com.kbieum.backend.nlu.llm;
 
+import com.kbieum.backend.contract.port.SchedulePort;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
@@ -43,9 +44,31 @@ final class UserPromptBuilder {
                     .append('\n');
         }
 
+        text.append("다가오는 일정(schedule_id=날짜 시간 제목): ")
+                .append(renderUpcomingSchedules(request.upcomingSchedules()))
+                .append('\n');
+
         text.append("새 발화(정규화): ").append(request.normalizedText()).append('\n');
         text.append("새 발화(원문): ").append(request.rawText());
 
+        return text.toString();
+    }
+
+    private static String renderUpcomingSchedules(List<SchedulePort.UpcomingScheduleView> schedules) {
+        if (schedules == null || schedules.isEmpty()) {
+            return "(없음)";
+        }
+        StringBuilder text = new StringBuilder();
+        for (SchedulePort.UpcomingScheduleView schedule : schedules) {
+            if (!text.isEmpty()) {
+                text.append("; ");
+            }
+            text.append(schedule.scheduleId()).append('=').append(schedule.date());
+            if (schedule.time() != null) {
+                text.append(' ').append(schedule.time());
+            }
+            text.append(' ').append(schedule.title());
+        }
         return text.toString();
     }
 

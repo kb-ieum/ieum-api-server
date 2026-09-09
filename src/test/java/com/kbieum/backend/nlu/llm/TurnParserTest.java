@@ -153,7 +153,7 @@ class TurnParserTest {
     }
 
     private static TurnParseRequest request(String rawText) {
-        return new TurnParseRequest(List.of(), null, null, Map.of(), LocalDate.of(2026, 9, 7),
+        return new TurnParseRequest(List.of(), null, null, Map.of(), List.of(), LocalDate.of(2026, 9, 7),
                 rawText, rawText);
     }
 }

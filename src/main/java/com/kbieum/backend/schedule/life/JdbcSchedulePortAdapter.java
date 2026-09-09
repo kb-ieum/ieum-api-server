@@ -38,4 +38,20 @@ public class JdbcSchedulePortAdapter implements SchedulePort {
                 resultSet.getDouble("lng")
         ), userId, date);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UpcomingScheduleView> findUpcoming(String userId, LocalDate from) {
+        return jdbcTemplate.query("""
+                SELECT schedule_id, title, event_date, event_time
+                FROM life_schedule
+                WHERE user_id = ? AND event_date >= ?
+                ORDER BY event_date, event_time NULLS LAST, schedule_id
+                """, (resultSet, rowNumber) -> new UpcomingScheduleView(
+                resultSet.getString("schedule_id"),
+                resultSet.getString("title"),
+                resultSet.getObject("event_date", LocalDate.class),
+                resultSet.getObject("event_time", LocalTime.class)
+        ), userId, from);
+    }
 }
