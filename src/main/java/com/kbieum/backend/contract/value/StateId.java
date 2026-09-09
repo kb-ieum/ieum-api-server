@@ -14,6 +14,9 @@ public enum StateId {
     /** 조회형 업무(FIN-01~03) 완료. data에 items·empty_action. */
     INQUIRY_COMPLETED,
 
+    /** 송금(FIN-04) 완료. data에 수취인·금액·출금계좌·송금 후 잔액·거래시각. */
+    TRANSFER_COMPLETED,
+
     /**
      * 민감정보 게이트(5분) 초과 — 대화 경로의 <b>선제 신호</b>.
      * 에러 코드 {@code 401 REAUTH_REQUIRED}와 같은 이름인 것은 의도적이다(같은 조건).

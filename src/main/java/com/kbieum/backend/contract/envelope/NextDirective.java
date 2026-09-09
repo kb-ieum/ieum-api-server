@@ -42,6 +42,7 @@ public record NextDirective(
         ACTION, STATE;
 
         /** 와이어에 나가는 문자열. */
+        @com.fasterxml.jackson.annotation.JsonValue
         public String value() {
             return name().toLowerCase(java.util.Locale.ROOT);
         }

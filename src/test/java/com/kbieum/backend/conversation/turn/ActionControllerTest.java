@@ -9,6 +9,7 @@ import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.contract.envelope.NextDirective;
 import com.kbieum.backend.contract.value.ActionProgressId;
 import com.kbieum.backend.contract.value.ProgressId;
+import com.kbieum.backend.contract.value.StateId;
 import com.kbieum.backend.contract.port.AccountAccessAuthPort;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
 import com.kbieum.backend.conversation.session.SessionStore;
@@ -161,6 +162,7 @@ class ActionControllerTest {
         var completedEnvelope = turnResultRegistry.find(completedResponse.getBody().requestId()).orElseThrow();
 
         assertThat(completedEnvelope.message()).isEqualTo("송금했어요.");
+        assertThat(completedEnvelope.next().id()).isEqualTo(StateId.TRANSFER_COMPLETED.value());
         assertThat(completedEnvelope.context()).isNull();
         assertThat(actionProgressStore.find(gateId).orElseThrow().completed()).isTrue();
         assertThat(actionProgressStore.find(transferId).orElseThrow().completed()).isTrue();
@@ -187,7 +189,8 @@ class ActionControllerTest {
         public ActionId supports() { return ActionId.FIN_04_TRANSFER; }
         public ActionOutcome complete(ActionRequest request) {
             if (ActionId.SELF_AUTH.value().equals(request.transientFields().get("_completed_gate"))) {
-                return new ActionOutcome(ActionOutcome.Status.COMPLETED, "송금했어요.", null, List.of());
+                return new ActionOutcome(ActionOutcome.Status.COMPLETED, "송금했어요.",
+                        NextDirective.ofState(StateId.TRANSFER_COMPLETED, Map.of()), List.of());
             }
             return new ActionOutcome(ActionOutcome.Status.AWAITING_GATE, "본인 확인이 필요해요.",
                     NextDirective.ofAction(ActionId.SELF_AUTH, Map.of()), List.of());
