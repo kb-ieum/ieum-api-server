@@ -99,12 +99,59 @@ public class FinanceInquiryService {
         return insurancePolicyRepository.findAllByUserIdOrderByCreatedAt(userId);
     }
 
+    @Transactional(readOnly = true)
+    public AccountInquiryResult findAccountsForConversation(String userId, String deviceId) {
+        requireFresh(userId, deviceId);
+        boolean transferEnabled = consentRepository
+                .findFirstByUserIdAndConsentTypeOrderByConsentedAtDesc(userId, ConsentType.transfer)
+                .filter(consent -> isActive(consent, clock.instant()))
+                .isPresent();
+        return new AccountInquiryResult(
+                accountRepository.findAllByUserIdOrderByCreatedAt(userId), transferEnabled);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FinancialTransaction> findTransactionsForConversation(String userId, String accountId) {
+        DateRange range = dateRange(null, null);
+        return transactionRepository
+                .findAllByAccountIdAndTransactedAtGreaterThanEqualAndTransactedAtLessThanOrderByTransactedAtDesc(
+                        accountId, range.fromInclusive(), range.toExclusive());
+    }
+
+    @Transactional(readOnly = true)
+    public List<CardInquiryResult> findCardsForConversation(String userId, String deviceId) {
+        requireFresh(userId, deviceId);
+        LocalDate month = LocalDate.now(clock.withZone(SEOUL)).withDayOfMonth(1);
+        Instant from = month.atStartOfDay(SEOUL).toInstant();
+        Instant to = month.plusMonths(1).atStartOfDay(SEOUL).toInstant();
+        return cardRepository.findAllByUserIdOrderByCreatedAt(userId).stream()
+                .map(card -> new CardInquiryResult(card,
+                        cardTransactionRepository.sumAmountByCardIdAndApprovedAtRange(
+                                card.getCardId(), from, to)))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CardTransaction> findCardTransactionsForConversation(String userId, String cardId) {
+        return cardTransactionRepository.findAllByCardIdOrderByApprovedAtDesc(cardId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<InsurancePolicy> findInsurancesForConversation(String userId, String deviceId) {
+        requireFresh(userId, deviceId);
+        return insurancePolicyRepository.findAllByUserIdOrderByCreatedAt(userId);
+    }
+
     private String authenticateAndRequireFresh(String authorization, String deviceId) {
         String userId = accessAuthPort.authenticate(bearerToken(authorization), deviceId);
+        requireFresh(userId, deviceId);
+        return userId;
+    }
+
+    private void requireFresh(String userId, String deviceId) {
         if (!authGatePort.isFresh(userId, deviceId)) {
             throw new ApiException(ErrorCode.REAUTH_REQUIRED, "최근 본인인증이 필요합니다");
         }
-        return userId;
     }
 
     private DateRange dateRange(String from, String to) {
