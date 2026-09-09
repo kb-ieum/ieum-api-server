@@ -6,10 +6,13 @@ import com.kbieum.backend.contract.action.ActionOutcome;
 import com.kbieum.backend.contract.action.ActionRequest;
 import com.kbieum.backend.contract.envelope.NextDirective;
 import com.kbieum.backend.contract.port.TaskProgressPort;
+import com.kbieum.backend.contract.value.StateId;
 import com.kbieum.backend.finance.account.Account;
 import com.kbieum.backend.finance.account.AccountRepository;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,6 +23,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class Fin04TransferActionHandler implements ActionHandler {
     public static final String COMPLETED_GATE = "_completed_gate";
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter TRANSACTION_DATE_DISPLAY =
+            DateTimeFormatter.ofPattern("M월 d일 a h:mm", Locale.KOREAN);
 
     private final AccountRepository accounts;
     private final TransferPreparationService preparationService;
@@ -70,9 +76,18 @@ public class Fin04TransferActionHandler implements ActionHandler {
         return switch (result.transaction().getStatus()) {
             case completed -> {
                 taskProgressPort.completeStep(request.progressId());
+                FinancialTransaction transaction = result.transaction();
+                Account source = accounts.findById(prepared.fromAccountId()).orElse(null);
+                Map<String, Object> data = Map.of(
+                        "recipient_name", prepared.recipientName(),
+                        "amount_display", money(prepared.amount()),
+                        "source_account_display", sourceAccountDisplay(source),
+                        "balance_after_display", money(transaction.getBalanceAfter()),
+                        "transaction_date_display", TRANSACTION_DATE_DISPLAY.format(
+                                transaction.getTransactedAt().atZone(SEOUL)));
                 yield new ActionOutcome(ActionOutcome.Status.COMPLETED,
-                        money(prepared.amount()) + " 보냈어요. 지금 잔액은 "
-                                + money(result.transaction().getBalanceAfter()) + "이에요.", null, List.of());
+                        prepared.recipientName() + "님께 " + money(prepared.amount()) + "을 보냈어요.",
+                        NextDirective.ofState(StateId.TRANSFER_COMPLETED, data), List.of());
             }
             case unknown -> {
                 unknownTransferScheduler.schedule(result.transaction());
@@ -111,6 +126,10 @@ public class Fin04TransferActionHandler implements ActionHandler {
                 + accountNumber.substring(accountNumber.length() - 2);
     }
     private static String money(BigDecimal value) { return integer(value) + "원"; }
+    private static String sourceAccountDisplay(Account account) {
+        if (account == null) return "출금 계좌";
+        return account.getBankName() + " " + account.getAccountType() + " " + account.getAccountNumberMasked();
+    }
     private static String integer(BigDecimal value) {
         return NumberFormat.getIntegerInstance(Locale.KOREA).format(value);
     }

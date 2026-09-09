@@ -12,6 +12,7 @@ import com.kbieum.backend.contract.action.ActionRequest;
 import com.kbieum.backend.contract.port.TaskProgressPort;
 import com.kbieum.backend.contract.value.ActionProgressId;
 import com.kbieum.backend.contract.value.ProgressId;
+import com.kbieum.backend.contract.value.StateId;
 import com.kbieum.backend.finance.account.Account;
 import com.kbieum.backend.finance.account.AccountRepository;
 import java.math.BigDecimal;
@@ -32,9 +33,10 @@ class Fin04TransferActionHandlerTest {
 
     @Test
     void 사전검증후_SELF_AUTH를_요구하고_인증후_송금을_실행한다() {
-        Account account = new Account("ac_1", "us_1", null, "국민은행", "masked", "입출금",
+        Account account = new Account("ac_1", "us_1", null, "국민은행", "1234-****-6789", "입출금통장",
                 new BigDecimal("320000"), true, Instant.EPOCH, Instant.EPOCH);
         when(accounts.findAllByUserIdOrderByCreatedAt("us_1")).thenReturn(List.of(account));
+        when(accounts.findById("ac_1")).thenReturn(java.util.Optional.of(account));
         var prepared = new TransferPreparationService.PreparedTransfer(
                 "ac_1", "국민은행", "123456789012", "홍길동", new BigDecimal("50000"), null);
         when(preparation.prepare(any())).thenReturn(new TransferPreparationService.PreparationResult(
@@ -55,7 +57,8 @@ class Fin04TransferActionHandlerTest {
 
         FinancialTransaction transaction = new FinancialTransaction("tx_1", "ac_1", "ti_1", "pg_1",
                 new BigDecimal("50000"), "홍길동", null, Instant.EPOCH);
-        transaction.complete("provider_1", new BigDecimal("270000"), Instant.EPOCH);
+        transaction.complete("provider_1", new BigDecimal("270000"),
+                Instant.parse("2026-09-09T06:20:00Z"));
         when(execution.execute(any(), any(), any()))
                 .thenReturn(new TransferExecutionService.ExecutionResult(transaction, null, false));
 
@@ -63,6 +66,14 @@ class Fin04TransferActionHandlerTest {
                 Fin04TransferActionHandler.COMPLETED_GATE, ActionId.SELF_AUTH.value())));
 
         assertThat(completed.status()).isEqualTo(ActionOutcome.Status.COMPLETED);
+        assertThat(completed.message()).isEqualTo("홍길동님께 50,000원을 보냈어요.");
+        assertThat(completed.next().id()).isEqualTo(StateId.TRANSFER_COMPLETED.value());
+        assertThat(completed.next().data()).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "recipient_name", "홍길동",
+                "amount_display", "50,000원",
+                "source_account_display", "국민은행 입출금통장 1234-****-6789",
+                "balance_after_display", "270,000원",
+                "transaction_date_display", "9월 9일 오후 3:20"));
         verify(execution).execute(new ProgressId("pg_1"), "ti_1", prepared);
         verify(progress).completeStep(new ProgressId("pg_1"));
     }

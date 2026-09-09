@@ -307,7 +307,7 @@ public class ConversationService {
                     promotion.queueItem().slots(), Map.of());
             ActionOutcome outcome = actionDispatcher.dispatch(promotion.actionId(), request);
             String message = ResponseAssembler.assemble(empathyLine, outcome.message());
-            boolean noMoreProgress = outcome.status() == ActionOutcome.Status.COMPLETED && outcome.next() == null;
+            boolean noMoreProgress = outcome.status() == ActionOutcome.Status.COMPLETED;
             ActionProgressId nextProgressId = promotion.actionProgressId();
             if (outcome.status() == ActionOutcome.Status.AWAITING_GATE && outcome.next() != null) {
                 nextProgressId = taskQueueOrchestrator.createGate(promotion.actionProgressId(),

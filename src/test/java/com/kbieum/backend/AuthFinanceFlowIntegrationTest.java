@@ -143,7 +143,16 @@ class AuthFinanceFlowIntegrationTest {
                 .andExpect(status().isAccepted())
                 .andReturn().getResponse().getContentAsString();
         JsonNode completedTurn = awaitReady(objectMapper.readTree(completed).path("request_id").asText());
-        assertThat(completedTurn.path("message").asText()).contains("50,000원 보냈어요");
+        assertThat(completedTurn.path("message").asText()).isEqualTo("홍길동님께 50,000원을 보냈어요.");
+        assertThat(completedTurn.path("next").path("kind").asText()).isEqualTo("state");
+        assertThat(completedTurn.path("next").path("id").asText()).isEqualTo("TRANSFER_COMPLETED");
+        assertThat(completedTurn.path("next").path("data").path("recipient_name").asText()).isEqualTo("홍길동");
+        assertThat(completedTurn.path("next").path("data").path("amount_display").asText()).isEqualTo("50,000원");
+        assertThat(completedTurn.path("next").path("data").path("source_account_display").asText())
+                .isEqualTo("국민은행 입출금 1234-**-****00");
+        assertThat(completedTurn.path("next").path("data").path("balance_after_display").asText())
+                .isEqualTo("270,000원");
+        assertThat(completedTurn.has("context")).isFalse();
 
         mvc.perform(post("/api/v1/actions/{id}/complete", selfAuthProgressId)
                         .header("Authorization", authorization)
