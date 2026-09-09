@@ -33,8 +33,9 @@ class ConsultationReservationActionHandlerTest {
         when(homeLocationPort.findHome("us_1"))
                 .thenReturn(Optional.of(new HomeLocationPort.HomeLocation(37.0, 127.0)));
         var draft = new ReservationDraftPort.DraftView(
-                "org_1", "sl_1", OffsetDateTime.parse("2026-09-10T09:00:00+09:00"),
-                "auto_nearest", null, false);
+                "ti_1", "pg_1", "FIN", "org_1", "국민은행 지점", "서울시 강남구",
+                37.0, 127.0, 500, "sl_1", OffsetDateTime.parse("2026-09-10T09:00:00+09:00"),
+                "auto_nearest", null, false, 15, null);
         when(reservationDraftPort.createFromHome(
                 "cs_1", "ti_1", new ProgressId("pg_1"), 37.0, 127.0))
                 .thenReturn(Optional.of(draft));

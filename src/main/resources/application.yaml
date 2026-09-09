@@ -46,10 +46,11 @@ spring:
       api-key: ${OPENAI_API_KEY}
       chat:
         options:
-          # 🔲 구체 모델은 리허설에서 확정. 파싱 정확도가 곧 서비스 품질이라 상위 모델 권장.
-          model: ${OPENAI_CHAT_MODEL:gpt-4.1}
-          # 낮게(0~0.3). empathy_line만 단조로워지면 그때 조정한다.
-          temperature: 0.2
+          # ★ 리허설에서 확정 — gpt-5.6-luna(GPT-5.6 라인업 중 최저가/최저사양 티어).
+          model: ${OPENAI_CHAT_MODEL:gpt-5.6-luna}
+          # ★ temperature 제거 — gpt-5 계열(reasoning 모델)은 기본값(1) 외 다른 값을 거부한다.
+          #   gpt-4.1 등 온도 조절이 되는 모델로 되돌리면 이 옵션 없이도 그 모델의 기본 동작을
+          #   따르므로 문제없다. 재도입하려면 모델별 분기가 필요하다(docs 3-9절).
       # 재시도는 Spring AI 설정으로 한다 — 코드에 루프를 넣지 않는다.
       retry:
         max-attempts: 2          # 최초 1회 + 재시도 1회 (app.llm.max-retries)
@@ -127,7 +128,7 @@ app:
   channel:
     base-score: 30
     threshold: 55                  # 미만이면 대면 전환 제안 (★ 조용히 전환하지 않는다)
-    no-history-success-score: 22   # 과거 이력이 없을 때의 성공률 배점
+    no-history-success-score: 27   # 과거 이력이 없을 때의 성공률 배점 — 22였을 때는 신규 유저가 신호 0개(재시도/혼란/도움 전무)인 첫 턴부터 난이도 6짜리 업무(송금 등)에서 임계값(55) 밑으로 떨어져 시도도 하기 전에 대면 전환을 권유했다. 27로 올리면 스펙 3절 페르소나 C(이력 없음)의 문서상 송금 시작 점수(58)와 일치한다.
     retry-penalty: 6
     confusion-penalty: 8
     help-penalty: 8
