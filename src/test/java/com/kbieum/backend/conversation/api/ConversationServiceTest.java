@@ -136,6 +136,32 @@ class ConversationServiceTest {
     }
 
     @Test
+    void 통장_개설_관련_발화면_개설_시작_action을_응답한다() {
+        Session session = sessionStore.create("dev_1");
+
+        Envelope envelope = service.buildEnvelope(session, "통장 개설에 뭐가 필요해?");
+
+        assertThat(envelope.message()).isEqualTo(ResponseTemplates.ACCOUNT_OPENING);
+        assertThat(envelope.next().kind()).isEqualTo(com.kbieum.backend.contract.envelope.NextDirective.Kind.ACTION);
+        assertThat(envelope.next().id()).isEqualTo(ActionId.START_ACCOUNT_OPENING.value());
+        assertThat(envelope.next().data()).containsEntry("label", "통장 개설 시작하기")
+                .containsEntry("voice_confirm", false);
+        verify(turnParser, org.mockito.Mockito.never()).parse(any());
+    }
+
+    @Test
+    void 계좌_조회_발화에는_개설_action을_응답하지_않는다() {
+        Session session = sessionStore.create("dev_1");
+        when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(), "계좌 조회",
+                TurnParseResult.SafetyCategory.NORMAL, null));
+
+        Envelope envelope = service.buildEnvelope(session, "내 계좌 잔액 알려줘");
+
+        assertThat(envelope.next()).isNull();
+        verify(turnParser).parse(any());
+    }
+
+    @Test
     void CRISIS_안전범주는_CRISIS_문구를_쓴다() {
         Session session = sessionStore.create("dev_1");
         when(turnParser.parse(any())).thenReturn(new TurnParseResult(null, List.of(), "",

@@ -7,7 +7,7 @@ package com.kbieum.backend.contract.action;
  * {@code FIN_04_TRANSFER}(수취인·금액 넣고 제출)는 같은 동작이라 나눌 근거가 없다.
  * 서버 내부 분류({@code ACTION_MASTER.family})만 둘을 가르고, 그 값은 와이어에 나가지 않는다.
  *
- * <p><b>닫힌 집합이다 — 게이트 6 + 업무 단계 17 = 23.</b>
+ * <p><b>닫힌 집합이다.</b> 통장 개설 앱 진입 신호 1개와 게이트 6개, 업무 단계 17개를 갖는다.
  * 진입 action 16개(업무유형 16종 각 1개) + {@code FIN_07_REISSUE_PICKUP}(2단계) = 업무 단계 17.
  * 이 enum과 {@code ACTION_MASTER} 시드와 LLM 프롬프트 카탈로그가 전부 같은 집합을 기술한다 —
  * 한 곳을 고치면 셋을 같이 고친다.
@@ -21,6 +21,9 @@ package com.kbieum.backend.contract.action;
  * @see com.kbieum.backend.contract.action.ActionHandler
  */
 public enum ActionId {
+
+    /** 앱의 통장 개설 흐름을 여는 진입 신호. ACTION_MASTER 업무 단계에는 속하지 않는다. */
+    START_ACCOUNT_OPENING,
 
     // ── 게이트 (family = 'GATE') 6종 ────────────────────────────────────────
     /** 계정 소유자 본인 확인 (PIN 또는 생체). failure_mode = sync_4xx. 구현: auth (레인 C). */

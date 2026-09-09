@@ -11,8 +11,9 @@ import java.util.Map;
  *
  * <p>★ <b>{@code kind}는 둘뿐이다 — 돌려줄 것이 있느냐 없느냐.</b>
  * <ul>
- *   <li>{@code ACTION} — 열고 · 값 채우고 · 제출한다. 서버로 돌려주는 것이 <b>있다</b>
- *       ({@code POST /actions/{action_progress_id}/complete}). {@code id}는 {@link ActionId}.</li>
+ *   <li>{@code ACTION} — 앱에서 후속 흐름을 연다. 일반 업무는 값 채우기·제출을 거쳐 서버로
+ *       돌아오고({@code POST /actions/{action_progress_id}/complete}),
+ *       {@link ActionId#START_ACCOUNT_OPENING}은 앱의 통장 개설 흐름만 연다.</li>
  *   <li>{@code STATE} — 보여주고, 선택지가 있으면 고르게 한다. 돌려주는 것이 <b>없다</b>.
  *       {@code id}는 {@link StateId}.</li>
  * </ul>

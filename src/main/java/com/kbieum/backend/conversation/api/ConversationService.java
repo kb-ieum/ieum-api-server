@@ -35,6 +35,7 @@ import com.kbieum.backend.nlu.catalog.ActionCatalogRepository;
 import com.kbieum.backend.nlu.llm.TurnParseRequest;
 import com.kbieum.backend.nlu.llm.TurnParseResult;
 import com.kbieum.backend.nlu.llm.TurnParser;
+import com.kbieum.backend.nlu.intent.AccountOpeningIntentDetector;
 import com.kbieum.backend.nlu.postprocess.PostprocessResult;
 import com.kbieum.backend.nlu.postprocess.SttPostprocessor;
 import jakarta.annotation.PreDestroy;
@@ -100,6 +101,7 @@ public class ConversationService {
     private final HomeLocationPort homeLocationPort;
     private final ReservationDraftPort reservationDraftPort;
     private final Clock clock;
+    private final AccountOpeningIntentDetector accountOpeningIntentDetector = new AccountOpeningIntentDetector();
 
     private final Map<String, String> sessionIdByDevice = new ConcurrentHashMap<>();
     private final Map<String, Session> pendingTurns = new ConcurrentHashMap<>();
@@ -228,6 +230,13 @@ public class ConversationService {
 
     /** package-private — 비동기 경유 없이 테스트가 한 턴의 결과를 바로 확인할 수 있게 한다. */
     Envelope buildEnvelope(Session session, String rawText) {
+        if (accountOpeningIntentDetector.matches(rawText)) {
+            NextDirective next = NextDirective.ofAction(ActionId.START_ACCOUNT_OPENING, Map.of(
+                    "label", "통장 개설 시작하기",
+                    NextDirective.DATA_VOICE_CONFIRM, false));
+            Optional<String> audioUrl = ttsService.synthesizeToUrl(ResponseTemplates.ACCOUNT_OPENING);
+            return new Envelope(ResponseTemplates.ACCOUNT_OPENING, audioUrl.orElse(null), next, currentContext(session));
+        }
         Optional<Envelope> queueContinueReply = handlePendingQueueContinueReply(session, rawText);
         if (queueContinueReply.isPresent()) {
             return queueContinueReply.get();
