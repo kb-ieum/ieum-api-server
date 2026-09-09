@@ -74,7 +74,7 @@ class BranchControllerTest {
         assertThat(response.distanceOrigin()).isEqualTo("device");
         assertThat(response.branches()).containsExactly(new BranchListResponse.BranchItem(
                 "org_1", "울진지점", "울진 주소", 36.99, 129.40,
-                820, "걸어서 10분", true, "이 날 예약 가능", "평일 09:00~16:00"));
+                820, true, "이 날 예약 가능", "평일 09:00~16:00"));
         org.mockito.Mockito.verify(branchSearchContextStore)
                 .remember("user_1", 36.99, 129.40,
                         List.of(new OrganizationService.BranchDistance(branch, 820)));

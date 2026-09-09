@@ -106,15 +106,13 @@ public class ReissueActionHandler implements ActionHandler {
         org.put("lat", draft.orgLat());
         org.put("lng", draft.orgLng());
         org.put("distance_m", draft.distanceM());
-        org.put("distance_display", ReservationDraftResponse.walkingDisplay(draft.distanceM()));
         return org;
     }
 
     /** 어디서 → 언제 → 준비물 → 걸리는 시간. ★ 순서가 계약이다(2-5절). */
     private static List<Map<String, String>> displayRows(ReservationDraftPort.DraftView draft) {
         List<Map<String, String>> rows = new ArrayList<>();
-        String distanceDisplay = ReservationDraftResponse.walkingDisplay(draft.distanceM());
-        rows.add(Map.of("label", "어디서", "value", draft.orgName() + " (" + distanceDisplay + ")"));
+        rows.add(Map.of("label", "어디서", "value", draft.orgName()));
         rows.add(Map.of("label", "언제",
                 "value", ReservationDraftResponse.dateTimeDisplay(draft.visitDatetime())));
         List<String> preparation = ReservationDraftResponse.preparations(draft.businessType());

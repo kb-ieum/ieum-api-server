@@ -34,7 +34,7 @@ public record ReservationDraftResponse(Draft draft) {
             return new Draft(
                     draft.taskInstanceId(), draft.stepProgressId(), draft.businessType(),
                     new Org(draft.orgId(), draft.orgName(), draft.orgAddress(), draft.orgLat(), draft.orgLng(),
-                            draft.distanceM(), walkingDisplay(draft.distanceM())),
+                            draft.distanceM()),
                     draft.slotId(), draft.visitDatetime(), dateTimeDisplay(draft.visitDatetime()),
                     draft.source(), draft.optimizationReason(), draft.timeEstimated(),
                     preparations(draft.businessType()), draft.expectedDurationMin(), draft.receiptNumber()
@@ -48,8 +48,7 @@ public record ReservationDraftResponse(Draft draft) {
             String address,
             double lat,
             double lng,
-            @JsonProperty("distance_m") int distanceM,
-            @JsonProperty("distance_display") String distanceDisplay
+            @JsonProperty("distance_m") int distanceM
     ) {
     }
 
@@ -61,12 +60,6 @@ public record ReservationDraftResponse(Draft draft) {
        String minute = value.getMinute() == 0 ? "" : " " + value.getMinute() + "분";
        return value.format(DateTimeFormatter.ofPattern("M월 d일"))
                + " (" + dayText + ") " + period + " " + hour + "시" + minute;
-   }
-
-    public static String walkingDisplay(int distanceM) {
-       // 정본 API 예시의 820m → 10분 표시를 그대로 환산한다.
-       int minutes = Math.max(1, (int) Math.round(distanceM / 80.0));
-       return "걸어서 " + minutes + "분";
    }
 
     public static List<String> preparations(String businessType) {

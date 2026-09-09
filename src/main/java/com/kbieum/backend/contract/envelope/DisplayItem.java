@@ -7,7 +7,7 @@ package com.kbieum.backend.contract.envelope;
  * 보내는지 확인이 뒤로 밀린다.
  *
  * <p>{@code value}는 <b>이미 서버가 포맷한 문자열</b>이다({@code "50,000원"},
- * {@code "걸어서 10분"}). 클라이언트는 그대로 그린다.
+ * {@code "오전 9시"}). 클라이언트는 그대로 그린다.
  */
 public record DisplayItem(String label, String value) {
 }
