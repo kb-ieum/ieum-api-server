@@ -1,5 +1,7 @@
 package com.kbieum.backend.contract.value;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+
 /**
  * {@code ACTION_PROGRESS.action_progress_id}.
  *
@@ -11,4 +13,10 @@ package com.kbieum.backend.contract.value;
  * 앱 재시작을 견딘다.
  */
 public record ActionProgressId(String value) {
+
+    /** 와이어에는 {@code {"value": "..."}}가 아니라 평문 문자열로 나간다. */
+    @JsonValue
+    public String value() {
+        return value;
+    }
 }

@@ -25,12 +25,13 @@ class ReissueActionHandlerTest {
 
     @Test
     void 집_좌표로_가까운_지점_초안을_만들고_RESERVATION_DRAFT_READY를_돌려준다() {
-        when(homeLocationPort.findHome("us_1"))
-                .thenReturn(Optional.of(new HomeLocationPort.HomeLocation(37.0, 127.0)));
-        var draft = new ReservationDraftPort.DraftView("org_1", "sl_1",
-                OffsetDateTime.parse("2026-09-10T09:00:00+09:00"), "auto_nearest", null, false);
-        when(reservationDraftPort.createFromHome("cs_1", "ti_1", new ProgressId("pg_1"), 37.0, 127.0))
-                .thenReturn(Optional.of(draft));
+       when(homeLocationPort.findHome("us_1"))
+               .thenReturn(Optional.of(new HomeLocationPort.HomeLocation(37.0, 127.0)));
+        var draft = new ReservationDraftPort.DraftView("ti_1", "pg_1", "FR-S-FIN-07",
+                "org_1", "○○지점", "서울 ○○구", 37.5, 127.0, 820, "sl_1",
+                OffsetDateTime.parse("2026-09-10T09:00:00+09:00"), "auto_nearest", null, false, 10, null);
+       when(reservationDraftPort.createFromHome("cs_1", "ti_1", new ProgressId("pg_1"), 37.0, 127.0))
+               .thenReturn(Optional.of(draft));
 
         ActionOutcome outcome = handler.complete(request());
 

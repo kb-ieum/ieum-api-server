@@ -10,7 +10,9 @@ import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.port.ChannelEvaluationPort;
 import com.kbieum.backend.contract.port.HomeLocationPort;
 import com.kbieum.backend.contract.port.ReservationDraftPort;
+import com.kbieum.backend.contract.port.SchedulePort;
 import com.kbieum.backend.contract.value.ActionProgressId;
+import com.kbieum.backend.contract.value.ProgressId;
 import com.kbieum.backend.contract.value.StateId;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
 import com.kbieum.backend.conversation.message.MessageStatus;
@@ -19,8 +21,10 @@ import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.conversation.session.TaskQueueItem;
 import com.kbieum.backend.conversation.session.LastSystemQuestion;
 import com.kbieum.backend.conversation.session.QuestionType;
+import com.kbieum.backend.conversation.session.QueueItemStatus;
 import com.kbieum.backend.conversation.session.ExpectedAnswerShape;
 import com.kbieum.backend.conversation.turn.ActionDispatcher;
+import com.kbieum.backend.conversation.turn.ActionProgressStore;
 import com.kbieum.backend.conversation.turn.ResponseAssembler;
 import com.kbieum.backend.conversation.turn.ResponseTemplates;
 import com.kbieum.backend.conversation.turn.TaskQueueOrchestrator;
@@ -87,10 +91,12 @@ public class ConversationService {
     private final ActionCatalogRepository catalogRepository;
     private final TaskQueueOrchestrator taskQueueOrchestrator;
     private final ActionDispatcher actionDispatcher;
+    private final ActionProgressStore actionProgressStore;
     private final TtsService ttsService;
     private final TurnResultRegistry turnResultRegistry;
     private final ConversationMessageService conversationMessageService;
     private final ChannelEvaluationPort channelEvaluationPort;
+    private final SchedulePort schedulePort;
     private final HomeLocationPort homeLocationPort;
     private final ReservationDraftPort reservationDraftPort;
     private final Clock clock;
@@ -109,8 +115,9 @@ public class ConversationService {
                                 ActionCatalogRepository catalogRepository, TaskQueueOrchestrator taskQueueOrchestrator,
                                 ActionDispatcher actionDispatcher, TtsService ttsService,
                                 TurnResultRegistry turnResultRegistry, ConversationMessageService conversationMessageService,
-                                ChannelEvaluationPort channelEvaluationPort, HomeLocationPort homeLocationPort,
-                                ReservationDraftPort reservationDraftPort, Clock clock) {
+                                ChannelEvaluationPort channelEvaluationPort, SchedulePort schedulePort,
+                                HomeLocationPort homeLocationPort, ReservationDraftPort reservationDraftPort,
+                                Clock clock, ActionProgressStore actionProgressStore) {
         this.sessionStore = sessionStore;
         this.sttPostprocessor = sttPostprocessor;
         this.turnParser = turnParser;
@@ -121,9 +128,11 @@ public class ConversationService {
         this.turnResultRegistry = turnResultRegistry;
         this.conversationMessageService = conversationMessageService;
         this.channelEvaluationPort = channelEvaluationPort;
+        this.schedulePort = schedulePort;
         this.homeLocationPort = homeLocationPort;
         this.reservationDraftPort = reservationDraftPort;
         this.clock = clock;
+        this.actionProgressStore = actionProgressStore;
     }
 
     @PreDestroy
@@ -219,6 +228,10 @@ public class ConversationService {
 
     /** package-private — 비동기 경유 없이 테스트가 한 턴의 결과를 바로 확인할 수 있게 한다. */
     Envelope buildEnvelope(Session session, String rawText) {
+        Optional<Envelope> queueContinueReply = handlePendingQueueContinueReply(session, rawText);
+        if (queueContinueReply.isPresent()) {
+            return queueContinueReply.get();
+        }
         if (isGoOfflineSelection(session, rawText)) {
             return createOfflineReservationDraft(session);
         }
@@ -228,20 +241,31 @@ public class ConversationService {
             session.clearLastSystemQuestion();
             return new Envelope(ResponseTemplates.CHANNEL_SWITCH_DECLINE, null, null, currentContext(session));
         }
+        // 이슈: "continue"/"계속 해보기"·"go_offline"/"지점에서 도움받기"와 완전히 같은 문자열일 때만
+        // isContinueSelection·isGoOfflineSelection이 잡아서, 자연어로 답하면(예: "어 계속해줘")
+        // 매 턴 같은 CHANNEL_SWITCH_SUGGEST가 반복됐다. 이번 턴이 그 질문에 대한 답인지 여기서
+        // 먼저 기록해두고, 정상 처리됐다면 그걸로 답을 받은 것으로 보고 억제한다 (아래 참고).
+        boolean pendingChannelSwitchReply = isPendingChannelSwitchReply(session);
         if (containsConfusion(rawText)) {
             session.setRealtimeSignals(session.getRealtimeSignals().incrementConfusion());
         }
         PostprocessResult postprocess = sttPostprocessor.postprocess(rawText);
+        log.info("[TURN] session={} turn={} raw=\"{}\" normalized=\"{}\"",
+                session.getSessionId(), session.getTurnSeq(), rawText, postprocess.normalizedText());
+        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.ofHours(9)));
         TurnParseResult parsed = turnParser.parse(new TurnParseRequest(
                 conversationMessageService.recentTurns(session.getSessionId(), RECENT_TURNS_LIMIT),
                 session.getLastSystemQuestion() == null
                         ? null : session.getLastSystemQuestion().questionTextOrIntentSummary(),
                 inProgressTaskTypeId(session),
                 inProgressFields(session),
-                LocalDate.now(clock.withZone(ZoneOffset.ofHours(9))),
+                schedulePort.findUpcoming(session.getUserId(), today),
+                today,
                 postprocess.normalizedText(),
                 postprocess.rawText()
         ));
+        log.info("[TURN] session={} parsed safety={} candidates={} empathy=\"{}\"",
+                session.getSessionId(), parsed.safetyCategory(), parsed.taskCandidates(), parsed.empathyLine());
 
         TurnOutcome outcome = switch (parsed.safetyCategory() == null
                 ? TurnParseResult.SafetyCategory.NORMAL : parsed.safetyCategory()) {
@@ -254,9 +278,23 @@ public class ConversationService {
         };
 
         if ((parsed.safetyCategory() == null || parsed.safetyCategory() == TurnParseResult.SafetyCategory.NORMAL)) {
-            outcome = applyChannelEvaluation(session, outcome);
+            if (pendingChannelSwitchReply) {
+                // 버튼 문구가 아니라 자연어로 답했어도 이번 턴이 그 질문에 대한 정상 응답으로
+                // 처리됐으니, 같은 제안을 또 덮어씌우지 않고 이걸로 답을 받은 것으로 본다.
+                inProgressQueueItem(session).ifPresent(item -> session.suppressChannelSuggestion(item.taskInstanceId()));
+                session.clearLastSystemQuestion();
+            } else {
+                outcome = applyChannelEvaluation(session, outcome);
+            }
         }
 
+        log.info("[TURN] session={} outcome message=\"{}\" next={}",
+                session.getSessionId(), outcome.message(), outcome.next() == null ? null : outcome.next().id());
+        log.info("[QUEUE] session={} inProgressQueueItemId={} queue={}",
+                session.getSessionId(), session.getInProgressQueueItemId(),
+                session.getTaskQueue().stream()
+                        .map(item -> item.taskTypeId() + ":" + item.status() + ":mention" + item.mentionOrder())
+                        .toList());
         Optional<String> audioUrl = ttsService.synthesizeToUrl(outcome.message());
         return new Envelope(outcome.message(), audioUrl.orElse(null), outcome.next(), outcome.context());
     }
@@ -271,8 +309,21 @@ public class ConversationService {
         Map<String, ActionCatalogEntry> catalogByTaskType = catalogRepository.findEntryActionCatalog().stream()
                 .collect(Collectors.toMap(ActionCatalogEntry::taskTypeId, e -> e));
 
+        // ★ 지금 진행중인 바로 그 업무에 대한 답인지 먼저 확인한다 — taskTypeId가 같으면 새
+        //   큐 항목으로 넣지 않고 아래에서 그 업무를 이어간다(handleTaskCandidates 안에서 자기
+        //   자신 때문에 "바쁨" 취급되던 문제). 3-5절 "2와 3이 배타적이지 않다"에 맞춰, 같은
+        //   턴에 다른 taskTypeId 후보가 더 있으면 그건 그대로 큐에 쌓인다.
+        Optional<TaskQueueItem> inProgress = inProgressQueueItem(session);
+        Optional<TurnParseResult.TaskCandidate> continuation = inProgress.flatMap(item ->
+                parsed.taskCandidates().stream()
+                        .filter(candidate -> item.taskTypeId().equals(candidate.taskTypeId()))
+                        .findFirst());
+
         ActionCatalogEntry firstEnqueued = null;
         for (TurnParseResult.TaskCandidate candidate : parsed.taskCandidates()) {
+            if (continuation.isPresent() && candidate == continuation.get()) {
+                continue;
+            }
             ActionCatalogEntry entry = candidate.taskTypeId() == null ? null : catalogByTaskType.get(candidate.taskTypeId());
             if (entry == null) {
                 log.debug("카탈로그에 없는 taskTypeId — 건너뜀: {}", candidate.taskTypeId());
@@ -280,9 +331,15 @@ public class ConversationService {
             }
             taskQueueOrchestrator.enqueue(session, entry.taskTypeId(), ActionId.valueOf(entry.actionId()),
                     candidate.slots(), candidate.confidence(), candidate.mentionOrder(), clock.instant());
+            log.info("[QUEUE] session={} enqueued taskTypeId={} confidence={} mentionOrder={}",
+                    session.getSessionId(), entry.taskTypeId(), candidate.confidence(), candidate.mentionOrder());
             if (firstEnqueued == null) {
                 firstEnqueued = entry;
             }
+        }
+
+        if (continuation.isPresent()) {
+            return continueInProgressAction(session, inProgress.get(), continuation.get(), parsed.empathyLine());
         }
 
         if (firstEnqueued == null) {
@@ -293,7 +350,14 @@ public class ConversationService {
         if (promotion.isEmpty()) {
             // ★ 이미 진행중 업무가 있음 — 5-2절 "여러 업무" 문구로 큐에 넣었음을 알린다. 이슈 #50 —
             //   그 진행중 업무의 action_progress_id를 계속 context에 실어 보낸다.
-            String message = ResponseAssembler.assemble(parsed.empathyLine(), ResponseTemplates.queueNextTask(firstEnqueued.label()));
+            log.info("[QUEUE] session={} not promoted (busy) taskTypeId={} inProgressQueueItemId={} queueSize={}",
+                    session.getSessionId(), firstEnqueued.taskTypeId(), session.getInProgressQueueItemId(),
+                    session.getTaskQueue().size());
+            // 4-3절 흐름도: "가벼운 확인"은 진행중 업무가 끝나 큐를 idle 상태에서 승격할 때만
+            // 한다 — 업무 도중에 새 후보가 더 들어왔다고 여기서 되묻지 않는다(그 질문·답 추적이
+            // 오히려 자연어 답변을 엉뚱한 업무로 되돌리는 버그의 원인이었다). 여기서는 그냥
+            // 큐에 쌓였다는 것만 담담히 알린다 — 질문이 아니니 LastSystemQuestion도 남기지 않는다.
+            String message = ResponseAssembler.assemble(parsed.empathyLine(), ResponseTemplates.queueTaskWillContinue(firstEnqueued.label()));
             return new TurnOutcome(message, null, currentContext(session));
         }
 
@@ -301,26 +365,91 @@ public class ConversationService {
     }
 
     private TurnOutcome dispatchEntryAction(Session session, TaskQueueOrchestrator.Promotion promotion, String empathyLine) {
+        return dispatchAction(session, promotion.actionId(), promotion.actionProgressId(),
+                promotion.queueItem().taskInstanceId(), promotion.progressId(), promotion.queueItem().slots(), empathyLine);
+    }
+
+    /**
+     * 지금 진행중인 바로 그 업무에 대한 답을 이어준다 — {@code ActionController.complete()}가
+     * 폼 제출(PATCH .../fields → POST .../complete) 때 하는 것과 같은 일을 자유발화 경로에서도
+     * 한다. 큐에 새로 넣지 않고, 채워진 필드를 {@link ActionProgressStore}에 병합한 뒤 같은
+     * action을 다시 디스패치한다.
+     */
+    private TurnOutcome continueInProgressAction(Session session, TaskQueueItem inProgress,
+                                                  TurnParseResult.TaskCandidate candidate, String empathyLine) {
+        ActionProgressId actionProgressId = new ActionProgressId(inProgress.actionProgressId());
+        Optional<ActionProgressStore.Entry> entry = actionProgressStore.find(actionProgressId);
+        if (entry.isEmpty()) {
+            // ★ 정상적으로는 일어나지 않는다 — in_progress 큐 항목은 항상 유효한
+            //   actionProgressId를 갖는다(TaskQueueOrchestrator.promoteNextIfIdle). 방어적으로만 처리.
+            log.warn("[QUEUE] session={} in-progress actionProgressId를 찾을 수 없음: {}",
+                    session.getSessionId(), actionProgressId.value());
+            return new TurnOutcome(ResponseAssembler.assemble(empathyLine, ResponseTemplates.EXECUTION_ERROR),
+                    null, currentContext(session));
+        }
+        if (candidate.slots() != null && !candidate.slots().isEmpty()) {
+            actionProgressStore.updateFields(actionProgressId, candidate.slots(), "voice");
+        }
+        log.info("[QUEUE] session={} continuing in-progress taskTypeId={} withSlots={}",
+                session.getSessionId(), inProgress.taskTypeId(), candidate.slots());
+        ActionProgressStore.Entry current = entry.get();
+        return dispatchAction(session, current.actionId(), actionProgressId,
+                current.taskInstanceId(), current.progressId(), current.fields(), empathyLine);
+    }
+
+    /**
+     * 실제 action 디스패치 + 결과 처리 — 새로 승격한 업무든({@link #dispatchEntryAction}) 이미
+     * 진행중인 업무에 대한 후속 답변이든({@link #continueInProgressAction}) 같은 로직을 탄다.
+     */
+    private TurnOutcome dispatchAction(Session session, ActionId actionId, ActionProgressId actionProgressId,
+                                        String taskInstanceId, ProgressId progressId, Map<String, Object> fields,
+                                        String empathyLine) {
         try {
             ActionRequest request = new ActionRequest(session.getUserId(), session.getDeviceId(), session.getSessionId(),
-                    promotion.actionProgressId(), promotion.queueItem().taskInstanceId(), promotion.progressId(),
-                    promotion.queueItem().slots(), Map.of());
-            ActionOutcome outcome = actionDispatcher.dispatch(promotion.actionId(), request);
+                    actionProgressId, taskInstanceId, progressId, fields, Map.of());
+            ActionOutcome outcome = actionDispatcher.dispatch(actionId, request);
             String message = ResponseAssembler.assemble(empathyLine, outcome.message());
+            // ★ #134 — COMPLETED면 next()가 실려 있어도(예: 송금 완료 상태 응답) 진행중 업무는 끝난 것으로 본다.
             boolean noMoreProgress = outcome.status() == ActionOutcome.Status.COMPLETED;
-            ActionProgressId nextProgressId = promotion.actionProgressId();
+            ActionProgressId nextProgressId = actionProgressId;
             if (outcome.status() == ActionOutcome.Status.AWAITING_GATE && outcome.next() != null) {
-                nextProgressId = taskQueueOrchestrator.createGate(promotion.actionProgressId(),
-                        ActionId.valueOf(outcome.next().id()));
+                nextProgressId = taskQueueOrchestrator.createGate(actionProgressId, ActionId.valueOf(outcome.next().id()));
             }
             TurnContext context = noMoreProgress ? null : new TurnContext(nextProgressId);
+            // 이슈: noMoreProgress가 돼도 session.inProgressQueueItemId를 비우는 코드가
+            // 어디에도 없어서, 큐에 쌓인 다음 업무가 세션 끝날 때까지 영원히 pending으로
+            // 남아있었다(docs/backend/04-conversation-pipeline.md 4-3절과 어긋남). 여기서
+            // 자리를 비운다. 4-3절 흐름도상 "가벼운 확인"은 진행중 업무가 없어진(idle) 이
+            // 시점에 하는 것이지 자동으로 이어가는 게 아니라서, 대기 중인 업무가 있으면
+            // 곧바로 승격하지 않고 확인부터 받는다(4-4절 "영속화 경계"도 사용자의 '네' 시점을
+            // 전제한다 — 승격은 그 이후, handlePendingQueueContinueReply가 담당).
+            if (noMoreProgress) {
+                session.setInProgressQueueItemId(null);
+                Optional<TaskQueueItem> next = taskQueueOrchestrator.peekNextPending(session);
+                if (next.isPresent()) {
+                    TaskQueueItem nextItem = next.get();
+                    String label = labelFor(nextItem.taskTypeId());
+                    log.info("[QUEUE] session={} taskInstanceId={} completed — asking to continue queued taskTypeId={}",
+                            session.getSessionId(), taskInstanceId, nextItem.taskTypeId());
+                    session.setLastSystemQuestion(new LastSystemQuestion(nextItem.queueItemId(),
+                            QuestionType.QUEUE_NEXT_CONFIRM, ExpectedAnswerShape.YES_NO,
+                            "이어서 " + label + "도 진행할지 확인"));
+                    Map<String, Object> data = Map.of(
+                            "task_summary", label,
+                            "options", List.of(
+                                    Map.of("id", "continue", "label", "네, 이어서 할게요"),
+                                    Map.of("id", "postpone", "label", "아니요, 나중에요")));
+                    String confirmMessage = message + " " + ResponseTemplates.queueNextTask(label);
+                    return new TurnOutcome(confirmMessage, NextDirective.ofState(StateId.QUEUE_NEXT_SUGGESTED, data), null);
+                }
+            }
             return new TurnOutcome(message, outcome.next(), context);
         } catch (ApiException e) {
             // ★ 문서 7절 "업무 실행 중 백엔드 오류" 폴백. 등록되지 않은 action이거나
             //   도메인 핸들러가 처리 중 예외를 낸 경우에도 대화 자체는 끊지 않는다.
-            log.warn("진입 action 디스패치 실패 — {}: {}", promotion.actionId(), e.getMessage());
+            log.warn("action 디스패치 실패 — {}: {}", actionId, e.getMessage());
             String message = ResponseAssembler.assemble(empathyLine, ResponseTemplates.EXECUTION_ERROR);
-            return new TurnOutcome(message, null, new TurnContext(promotion.actionProgressId()));
+            return new TurnOutcome(message, null, new TurnContext(actionProgressId));
         }
     }
 
@@ -356,9 +485,15 @@ public class ConversationService {
     private TurnOutcome applyChannelEvaluation(Session session, TurnOutcome original) {
         return inProgressQueueItem(session).flatMap(item -> {
             var signals = session.getRealtimeSignals();
-            return channelEvaluationPort.evaluate(new ChannelEvaluationPort.Request(
+            var evaluation = channelEvaluationPort.evaluate(new ChannelEvaluationPort.Request(
                     item.taskInstanceId(), signals.retryCount(), signals.confusionCount(), signals.helpCount(),
                     session.isChannelSuggestionSuppressed(item.taskInstanceId())));
+            evaluation.ifPresent(e -> log.info(
+                    "[CHN-02] session={} task={} score={} suggestInPerson={} retry={} confusion={} help={} suppressed={}",
+                    session.getSessionId(), item.taskInstanceId(), e.score(), e.suggestInPerson(),
+                    signals.retryCount(), signals.confusionCount(), signals.helpCount(),
+                    session.isChannelSuggestionSuppressed(item.taskInstanceId())));
+            return evaluation;
         }).filter(ChannelEvaluationPort.Evaluation::suggestInPerson)
                 .map(evaluation -> {
                     TaskQueueItem item = inProgressQueueItem(session).orElseThrow();
@@ -385,6 +520,7 @@ public class ConversationService {
                 && ("continue".equals(rawText.trim()) || "계속 해보기".equals(rawText.trim()));
     }
 
+    /** 대면전환 제안({@link StateId#CHANNEL_SWITCH_SUGGESTED})의 "지점에서 도움받기" 수락인지. */
     private boolean isGoOfflineSelection(Session session, String rawText) {
         LastSystemQuestion question = session.getLastSystemQuestion();
         return question != null
@@ -395,6 +531,11 @@ public class ConversationService {
                 && ("go_offline".equals(rawText.trim()) || "지점에서 도움받기".equals(rawText.trim()));
     }
 
+    /**
+     * 대면전환 수락 → 집 주소 기준으로 가장 가까운 지점의 예약 초안을 곧바로 만든다.
+     * (feat/#130 "대면 전환 선택을 예약 초안과 연결") 집 주소가 없거나 초안 생성이 실패하면
+     * 사용자에게 그 사정을 그대로 말한다 — 조용히 다른 경로로 넘기지 않는다.
+     */
     private Envelope createOfflineReservationDraft(Session session) {
         HomeLocationPort.HomeLocation home = homeLocationPort.findHome(session.getUserId()).orElse(null);
         if (home == null) {
@@ -428,8 +569,68 @@ public class ConversationService {
                 NextDirective.ofState(StateId.RESERVATION_DRAFT_READY, data), currentContext(session));
     }
 
+    /** 대면전환 제안({@link StateId#CHANNEL_SWITCH_SUGGESTED})에 대한 응답을 기다리는 중인지. */
+    private boolean isPendingChannelSwitchReply(Session session) {
+        LastSystemQuestion question = session.getLastSystemQuestion();
+        return question != null
+                && inProgressQueueItem(session)
+                .map(TaskQueueItem::taskInstanceId)
+                .filter(question.targetInstanceId()::equals)
+                .isPresent();
+    }
+
     private static boolean containsConfusion(String rawText) {
         return rawText.contains("모르겠어") || rawText.contains("이게 뭐야") || rawText.contains("잘 모르겠");
+    }
+
+    /**
+     * "이어서 OO도 도와드릴까요?"({@link QuestionType#QUEUE_NEXT_CONFIRM})에 대한 답인지 확인하고,
+     * 맞다면 turnParser로 다시 보내지 않고 여기서 바로 처리한다. LLM에 다시 맡기면 recentTurns
+     * 창에 뭐가 잡히느냐에 따라 엉뚱한 업무 이름으로 튈 수 있어서, 이 질문에 대한 답만큼은
+     * 원래 대기 중이던 그 큐 항목을 그대로 쓴다.
+     */
+    private Optional<Envelope> handlePendingQueueContinueReply(Session session, String rawText) {
+        LastSystemQuestion question = session.getLastSystemQuestion();
+        if (question == null || question.questionType() != QuestionType.QUEUE_NEXT_CONFIRM) {
+            return Optional.empty();
+        }
+        Optional<TaskQueueItem> pending = session.getTaskQueue().stream()
+                .filter(item -> item.status() == QueueItemStatus.PENDING)
+                .filter(item -> item.queueItemId().equals(question.targetInstanceId()))
+                .findFirst();
+        session.clearLastSystemQuestion();
+        if (pending.isEmpty()) {
+            // 그 사이 다른 경로로 이미 처리·소멸됨 — 평소 파이프라인대로 다시 판단
+            return Optional.empty();
+        }
+        String label = labelFor(pending.get().taskTypeId());
+        if (isDecline(rawText)) {
+            return Optional.of(buildEnvelopeFrom(session,
+                    new TurnOutcome(ResponseTemplates.queueTaskPostponed(label), null, currentContext(session))));
+        }
+        Optional<TaskQueueOrchestrator.Promotion> promotion = taskQueueOrchestrator.promoteNextIfIdle(session);
+        TurnOutcome outcome = promotion
+                .map(p -> dispatchEntryAction(session, p, null))
+                .orElseGet(() -> new TurnOutcome(ResponseTemplates.queueTaskWillContinue(label), null, currentContext(session)));
+        return Optional.of(buildEnvelopeFrom(session, outcome));
+    }
+
+    private String labelFor(String taskTypeId) {
+        return catalogRepository.findEntryActionCatalog().stream()
+                .filter(e -> e.taskTypeId().equals(taskTypeId))
+                .findFirst().map(ActionCatalogEntry::label).orElse(taskTypeId);
+    }
+
+    private static boolean isDecline(String rawText) {
+        String t = rawText.trim();
+        return t.contains("아니") || t.contains("안 할") || t.contains("미뤄") || t.contains("나중에") || t.contains("됐어");
+    }
+
+    private Envelope buildEnvelopeFrom(Session session, TurnOutcome outcome) {
+        log.info("[TURN] session={} outcome message=\"{}\" next={}",
+                session.getSessionId(), outcome.message(), outcome.next() == null ? null : outcome.next().id());
+        Optional<String> audioUrl = ttsService.synthesizeToUrl(outcome.message());
+        return new Envelope(outcome.message(), audioUrl.orElse(null), outcome.next(), outcome.context());
     }
 
     private static String newId(String prefix) {

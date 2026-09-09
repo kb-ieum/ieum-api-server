@@ -6,6 +6,7 @@ import com.kbieum.backend.contract.error.ErrorCode;
 import com.kbieum.backend.contract.port.TaskProgressPort;
 import com.kbieum.backend.contract.port.TurnResumePort;
 import com.kbieum.backend.contract.value.ProgressId;
+import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.visit.api.ReservationAcceptedResponse;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
 import java.time.OffsetDateTime;
@@ -26,6 +27,7 @@ public class ReservationService {
     private final ReservationDraftService draftService;
     private final TaskProgressPort taskProgressPort;
     private final TurnResumePort turnResumePort;
+    private final SessionStore sessionStore;
 
     @Value("${app.visit.slot-unit-minutes}")
     private int slotUnitMinutes;
@@ -79,6 +81,11 @@ public class ReservationService {
                 optimized, optimized ? draft.optimizationReason() : null, slots);
         taskProgressPort.completeStep(new ProgressId(stepProgressId));
         draftService.clearForUser(userId);
+        // ★ ConversationService.dispatchAction·ActionController.complete와 동일한 정리 — 예약
+        //   확정은 이 두 경로를 거치지 않고 곧장 turnResumePort로 재개해서, 여기서 안 비우면
+        //   세션의 in-progress 업무가 끝난 뒤에도 계속 남아 다음 턴마다 채널 평가가 이미 끝난
+        //   업무를 대상으로 실행돼 "업무에 없는 단계입니다" 오류가 난다.
+        sessionStore.find(context.sessionId()).ifPresent(s -> s.setInProgressQueueItemId(null));
 
         return accepted(context, confirmationMessage(draft.orgName(), visitDatetime));
     }

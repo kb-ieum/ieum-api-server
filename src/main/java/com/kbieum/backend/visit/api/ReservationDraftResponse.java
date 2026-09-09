@@ -53,26 +53,26 @@ public record ReservationDraftResponse(Draft draft) {
     ) {
     }
 
-    static String dateTimeDisplay(OffsetDateTime value) {
-        DayOfWeek day = value.getDayOfWeek();
-        String dayText = day.getDisplayName(TextStyle.SHORT, Locale.KOREAN);
-        int hour = value.getHour() % 12 == 0 ? 12 : value.getHour() % 12;
-        String period = value.getHour() < 12 ? "오전" : "오후";
-        String minute = value.getMinute() == 0 ? "" : " " + value.getMinute() + "분";
-        return value.format(DateTimeFormatter.ofPattern("M월 d일"))
-                + " (" + dayText + ") " + period + " " + hour + "시" + minute;
-    }
+    public static String dateTimeDisplay(OffsetDateTime value) {
+       DayOfWeek day = value.getDayOfWeek();
+       String dayText = day.getDisplayName(TextStyle.SHORT, Locale.KOREAN);
+       int hour = value.getHour() % 12 == 0 ? 12 : value.getHour() % 12;
+       String period = value.getHour() < 12 ? "오전" : "오후";
+       String minute = value.getMinute() == 0 ? "" : " " + value.getMinute() + "분";
+       return value.format(DateTimeFormatter.ofPattern("M월 d일"))
+               + " (" + dayText + ") " + period + " " + hour + "시" + minute;
+   }
 
-    private static String walkingDisplay(int distanceM) {
-        // 정본 API 예시의 820m → 10분 표시를 그대로 환산한다.
-        int minutes = Math.max(1, (int) Math.round(distanceM / 80.0));
-        return "걸어서 " + minutes + "분";
-    }
+    public static String walkingDisplay(int distanceM) {
+       // 정본 API 예시의 820m → 10분 표시를 그대로 환산한다.
+       int minutes = Math.max(1, (int) Math.round(distanceM / 80.0));
+       return "걸어서 " + minutes + "분";
+   }
 
-    static List<String> preparations(String businessType) {
-        if ("FR-S-FIN-09".equals(businessType)) {
-            return List.of("신분증", "소득을 확인할 수 있는 서류");
-        }
-        return List.of("신분증");
-    }
+    public static List<String> preparations(String businessType) {
+       if ("FR-S-FIN-09".equals(businessType)) {
+           return List.of("신분증", "소득을 확인할 수 있는 서류");
+       }
+       return List.of("신분증");
+   }
 }

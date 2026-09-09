@@ -4,5 +4,7 @@ package com.kbieum.backend.conversation.session;
 public enum QuestionType {
     CONFIRM,
     SLOT_REQUEST,
-    VAGUE_CLARIFY
+    VAGUE_CLARIFY,
+    /** "이어서 OO도 도와드릴까요?" — 큐에 대기중인 업무를 지금 이어갈지 묻는 질문. */
+    QUEUE_NEXT_CONFIRM
 }

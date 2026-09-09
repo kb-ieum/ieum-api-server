@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,6 +15,8 @@ import com.kbieum.backend.contract.port.TaskProgressPort;
 import com.kbieum.backend.contract.port.TurnResumePort;
 import com.kbieum.backend.contract.value.ActionProgressId;
 import com.kbieum.backend.contract.value.ProgressId;
+import com.kbieum.backend.conversation.session.Session;
+import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.visit.api.ReservationAcceptedResponse;
 import com.kbieum.backend.visit.organization.OrganizationSlot;
 import java.time.LocalDate;
@@ -39,12 +42,14 @@ class ReservationServiceTest {
     private TaskProgressPort taskProgressPort;
     @Mock
     private TurnResumePort turnResumePort;
+    @Mock
+    private SessionStore sessionStore;
 
     private ReservationService service;
 
     @BeforeEach
     void setUp() {
-        service = new ReservationService(repository, draftService, taskProgressPort, turnResumePort);
+        service = new ReservationService(repository, draftService, taskProgressPort, turnResumePort, sessionStore);
         ReflectionTestUtils.setField(service, "slotUnitMinutes", 30);
         ReflectionTestUtils.setField(service, "pollAfterMs", 500L);
     }
@@ -60,6 +65,8 @@ class ReservationServiceTest {
         when(repository.lockConsecutiveSlots("org_1", "sl_1", 2)).thenReturn(slots);
         when(repository.decrementAvailability(slots)).thenReturn(2);
         when(turnResumePort.resume(any(), any(), any())).thenReturn("rq_1");
+        Session session = mock(Session.class);
+        when(sessionStore.find("cs_1")).thenReturn(Optional.of(session));
 
         ReservationAcceptedResponse response = service.confirm("user_1", "pg_1", "org_1", "sl_1");
 
@@ -68,6 +75,7 @@ class ReservationServiceTest {
                 false, null, slots);
         verify(taskProgressPort).completeStep(new ProgressId("pg_1"));
         verify(draftService).clearForUser("user_1");
+        verify(session).setInProgressQueueItemId(null);
     }
 
     @Test

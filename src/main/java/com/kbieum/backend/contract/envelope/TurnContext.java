@@ -1,5 +1,6 @@
 package com.kbieum.backend.contract.envelope;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.kbieum.backend.contract.value.ActionProgressId;
 
 /**
@@ -12,5 +13,5 @@ import com.kbieum.backend.contract.value.ActionProgressId;
  * <p>★ {@code voice_confirm} action이 발화로 그 자리에서 완료되면 응답에서 이 필드가
  * <b>빠진다</b> — 앱은 그것을 신호로 화면을 닫는다.
  */
-public record TurnContext(ActionProgressId actionProgressId) {
+public record TurnContext(@JsonProperty("action_progress_id") ActionProgressId actionProgressId) {
 }
