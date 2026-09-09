@@ -8,6 +8,8 @@ import com.kbieum.backend.contract.envelope.NextDirective;
 import com.kbieum.backend.contract.envelope.TurnContext;
 import com.kbieum.backend.contract.error.ApiException;
 import com.kbieum.backend.contract.port.ChannelEvaluationPort;
+import com.kbieum.backend.contract.port.HomeLocationPort;
+import com.kbieum.backend.contract.port.ReservationDraftPort;
 import com.kbieum.backend.contract.value.ActionProgressId;
 import com.kbieum.backend.contract.value.StateId;
 import com.kbieum.backend.conversation.message.ConversationMessageService;
@@ -89,6 +91,8 @@ public class ConversationService {
     private final TurnResultRegistry turnResultRegistry;
     private final ConversationMessageService conversationMessageService;
     private final ChannelEvaluationPort channelEvaluationPort;
+    private final HomeLocationPort homeLocationPort;
+    private final ReservationDraftPort reservationDraftPort;
     private final Clock clock;
 
     private final Map<String, String> sessionIdByDevice = new ConcurrentHashMap<>();
@@ -105,7 +109,8 @@ public class ConversationService {
                                 ActionCatalogRepository catalogRepository, TaskQueueOrchestrator taskQueueOrchestrator,
                                 ActionDispatcher actionDispatcher, TtsService ttsService,
                                 TurnResultRegistry turnResultRegistry, ConversationMessageService conversationMessageService,
-                                ChannelEvaluationPort channelEvaluationPort, Clock clock) {
+                                ChannelEvaluationPort channelEvaluationPort, HomeLocationPort homeLocationPort,
+                                ReservationDraftPort reservationDraftPort, Clock clock) {
         this.sessionStore = sessionStore;
         this.sttPostprocessor = sttPostprocessor;
         this.turnParser = turnParser;
@@ -116,6 +121,8 @@ public class ConversationService {
         this.turnResultRegistry = turnResultRegistry;
         this.conversationMessageService = conversationMessageService;
         this.channelEvaluationPort = channelEvaluationPort;
+        this.homeLocationPort = homeLocationPort;
+        this.reservationDraftPort = reservationDraftPort;
         this.clock = clock;
     }
 
@@ -212,6 +219,9 @@ public class ConversationService {
 
     /** package-private — 비동기 경유 없이 테스트가 한 턴의 결과를 바로 확인할 수 있게 한다. */
     Envelope buildEnvelope(Session session, String rawText) {
+        if (isGoOfflineSelection(session, rawText)) {
+            return createOfflineReservationDraft(session);
+        }
         if (isContinueSelection(session, rawText)) {
             String taskInstanceId = inProgressQueueItem(session).orElseThrow().taskInstanceId();
             session.suppressChannelSuggestion(taskInstanceId);
@@ -373,6 +383,49 @@ public class ConversationService {
                 .filter(question.targetInstanceId()::equals)
                 .isPresent()
                 && ("continue".equals(rawText.trim()) || "계속 해보기".equals(rawText.trim()));
+    }
+
+    private boolean isGoOfflineSelection(Session session, String rawText) {
+        LastSystemQuestion question = session.getLastSystemQuestion();
+        return question != null
+                && inProgressQueueItem(session)
+                .map(TaskQueueItem::taskInstanceId)
+                .filter(question.targetInstanceId()::equals)
+                .isPresent()
+                && ("go_offline".equals(rawText.trim()) || "지점에서 도움받기".equals(rawText.trim()));
+    }
+
+    private Envelope createOfflineReservationDraft(Session session) {
+        HomeLocationPort.HomeLocation home = homeLocationPort.findHome(session.getUserId()).orElse(null);
+        if (home == null) {
+            return new Envelope(
+                    "등록된 집 주소가 없어서 가까운 지점을 찾기 어려워요. 주소부터 등록해 주시겠어요?",
+                    null, null, currentContext(session));
+        }
+
+        TaskQueueOrchestrator.ActiveProgress activeProgress = taskQueueOrchestrator.activeProgress(session).orElse(null);
+        if (activeProgress == null) {
+            return new Envelope(ResponseTemplates.EXECUTION_ERROR, null, null, currentContext(session));
+        }
+
+        ReservationDraftPort.DraftView draft = reservationDraftPort.createFromHome(
+                session.getSessionId(), activeProgress.taskInstanceId(), activeProgress.progressId(),
+                home.lat(), home.lng()).orElse(null);
+        if (draft == null) {
+            return new Envelope("지금은 예약 가능한 지점을 찾지 못했어요. 잠시 후 다시 해볼까요?",
+                    null, null, currentContext(session));
+        }
+
+        session.suppressChannelSuggestion(activeProgress.taskInstanceId());
+        session.clearLastSystemQuestion();
+        Map<String, Object> data = Map.of("draft", Map.of(
+                "org_id", draft.orgId(),
+                "slot_id", draft.slotId(),
+                "visit_datetime", draft.visitDatetime().toString(),
+                "source", draft.source(),
+                "time_estimated", draft.timeEstimated()));
+        return new Envelope("네, 그럼 지점에 자리 잡아드릴게요.", null,
+                NextDirective.ofState(StateId.RESERVATION_DRAFT_READY, data), currentContext(session));
     }
 
     private static boolean containsConfusion(String rawText) {
