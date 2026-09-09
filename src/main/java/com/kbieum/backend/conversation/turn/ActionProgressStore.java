@@ -66,13 +66,22 @@ public class ActionProgressStore {
 
     /** 부분 갱신 — {@code PATCH .../fields}. 이 경로로 채운 값은 {@code filled_via = "touch"}다. */
     public void updateFields(ActionProgressId id, Map<String, Object> updates) {
+        updateFields(id, updates, "touch");
+    }
+
+    /**
+     * 값 출처를 직접 지정해 병합한다. 채팅 자유발화로 이어서 채운 값은 {@code "voice"} —
+     * 진입 시 슬롯과 같은 라벨이다({@link #create}). {@code PATCH .../fields}는 여전히
+     * {@link #updateFields(ActionProgressId, Map)}로 "touch"를 쓴다.
+     */
+    public void updateFields(ActionProgressId id, Map<String, Object> updates, String filledVia) {
         Entry entry = entries.get(id.value());
         if (entry == null) {
             return;
         }
         updates.forEach((key, value) -> {
             entry.fields().put(key, value);
-            entry.filledVia().put(key, "touch");
+            entry.filledVia().put(key, filledVia);
         });
     }
 

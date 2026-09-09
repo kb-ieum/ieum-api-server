@@ -112,14 +112,21 @@ public class ActionController {
             responseProgressId = entry.parentActionProgressId();
         }
 
-        if (outcome.status() == ActionOutcome.Status.AWAITING_INPUT) {
-            throw new ApiException(ErrorCode.FIELDS_INCOMPLETE, "필수 필드가 덜 찼습니다", outcome.missingFields());
-        }
-        if (outcome.status() == ActionOutcome.Status.COMPLETED) {
-            actionProgressStore.markCompleted(responseProgressId); // ★ 재제출 시 409 판정
+       if (outcome.status() == ActionOutcome.Status.AWAITING_INPUT) {
+           throw new ApiException(ErrorCode.FIELDS_INCOMPLETE, "필수 필드가 덜 찼습니다", outcome.missingFields());
+       }
+       if (outcome.status() == ActionOutcome.Status.COMPLETED) {
+           actionProgressStore.markCompleted(responseProgressId); // ★ 재제출 시 409 판정
+       }
+        if (outcome.status() == ActionOutcome.Status.COMPLETED && outcome.next() == null) {
+            // ★ ConversationService.dispatchAction과 동일한 정리 — 이 경로(게이트 완료 후
+            //   비동기 재개)는 그 메서드를 거치지 않아서, 여기서 안 비우면 세션의
+            //   in-progress 업무가 완료된 뒤에도 계속 남아 이후 턴마다 채널 평가가
+            //   이미 끝난 업무를 대상으로 실행돼 오류가 난다.
+            sessionStore.find(entry.sessionId()).ifPresent(s -> s.setInProgressQueueItemId(null));
         }
 
-        String requestId = turnResumePort.resume(entry.sessionId(), responseProgressId, outcome);
+       String requestId = turnResumePort.resume(entry.sessionId(), responseProgressId, outcome);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(new ActionAcceptedResponse(requestId, pollAfterMs));
     }
 

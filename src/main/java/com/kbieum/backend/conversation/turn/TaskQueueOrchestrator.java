@@ -44,6 +44,15 @@ public class TaskQueueOrchestrator {
     /** 새 후보 하나를 그 세션의 큐에 {@code pending}으로 추가한다. DB에는 아무것도 남기지 않는다(영속화 경계는 승격 시점). */
     public TaskQueueItem enqueue(Session session, String taskTypeId, ActionId entryAction,
                                   Map<String, Object> slots, double confidence, int mentionOrder, Instant now) {
+        Optional<TaskQueueItem> existing = session.getTaskQueue().stream()
+                .filter(item -> item.status() == QueueItemStatus.PENDING)
+                .filter(item -> item.taskTypeId().equals(taskTypeId))
+                .findFirst();
+        if (existing.isPresent()) {
+            log.debug("이미 대기중인 taskTypeId — 중복 추가하지 않음: session={} taskTypeId={}",
+                    session.getSessionId(), taskTypeId);
+            return existing.get();
+        }
         String queueItemId = "tq_" + newLocalId();
         TaskQueueItem item = new TaskQueueItem(queueItemId, taskTypeId, QueueItemStatus.PENDING,
                 slots, confidence, now, mentionOrder, null, null);
@@ -65,12 +74,7 @@ public class TaskQueueOrchestrator {
             return Optional.empty(); // ★ 완료 조건 1 — in_progress는 세션당 최대 1개
         }
 
-        List<TaskQueueItem> pending = session.getTaskQueue().stream()
-                .filter(item -> item.status() == QueueItemStatus.PENDING)
-                .sorted(Comparator
-                        .comparingInt((TaskQueueItem item) -> isLocationConfirmingSchedule(item.taskTypeId()) ? 0 : 1)
-                        .thenComparingInt(TaskQueueItem::mentionOrder))
-                .toList();
+        List<TaskQueueItem> pending = sortedPending(session);
         if (pending.isEmpty()) {
             return Optional.empty();
         }
@@ -96,6 +100,28 @@ public class TaskQueueOrchestrator {
         log.debug("큐 항목 승격: session={} queueItemId={} taskInstanceId={} entryAction={}",
                 session.getSessionId(), promoted.queueItemId(), taskInstanceId, entryAction);
         return Optional.of(new Promotion(promoted, entryAction, actionProgressId, step.progressId()));
+    }
+
+    /**
+     * 승격하지 않고 "다음에 어떤 업무가 나갈지"만 미리 본다 — 4-3절 "가벼운 확인"을
+     * 하기 전에 물어볼 업무 이름이 필요한 곳({@code ConversationService})에서 쓴다.
+     * 영속화 경계(4-4절)를 건드리지 않는다 — {@link #promoteNextIfIdle}만 그 경계를 넘는다.
+     */
+    public Optional<TaskQueueItem> peekNextPending(Session session) {
+        if (session.getInProgressQueueItemId() != null) {
+            return Optional.empty();
+        }
+        List<TaskQueueItem> pending = sortedPending(session);
+        return pending.isEmpty() ? Optional.empty() : Optional.of(pending.get(0));
+    }
+
+    private List<TaskQueueItem> sortedPending(Session session) {
+        return session.getTaskQueue().stream()
+                .filter(item -> item.status() == QueueItemStatus.PENDING)
+                .sorted(Comparator
+                        .comparingInt((TaskQueueItem item) -> isLocationConfirmingSchedule(item.taskTypeId()) ? 0 : 1)
+                        .thenComparingInt(TaskQueueItem::mentionOrder))
+                .toList();
     }
 
     /** ★ 4-2절 1항 — 장소가 확정되는 일정류를 다른 후보보다 먼저 처리한다. 닫힌 집합 룰: 지금은 FR-S-LIFE-01 하나뿐이다. */

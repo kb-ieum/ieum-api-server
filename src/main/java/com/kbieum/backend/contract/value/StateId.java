@@ -28,7 +28,14 @@ public enum StateId {
     VISIT_REQUIRED,
 
     /** 예약 초안 준비 완료. data.draft는 GET /reservations/draft와 같은 스키마. */
-    RESERVATION_DRAFT_READY;
+    RESERVATION_DRAFT_READY,
+
+    /**
+     * 진행중이던 업무가 끝나고, 큐에 대기 중이던 다음 업무를 이어갈지 확인받는 시점
+     * (docs/backend/04-conversation-pipeline.md 4-3절 "가벼운 확인"). data에 task_summary·options.
+     * ★ CHANNEL_SWITCH_SUGGESTED와 같은 패턴 — 선택 결과는 대화 경로(POST /conversations/messages)로 온다.
+     */
+    QUEUE_NEXT_SUGGESTED;
 
     /** 와이어에 나가는 문자열. enum 이름과 같다. */
     public String value() {

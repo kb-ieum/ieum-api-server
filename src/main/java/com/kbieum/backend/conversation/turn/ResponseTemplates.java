@@ -115,6 +115,10 @@ public final class ResponseTemplates {
         return taskName + "는 잠깐 미뤄둘게요.";
     }
 
+    public static String queueTaskWillContinue(String taskName) {
+        return taskName + "는 지금 하시는 일 끝나면 이어서 도와드릴게요.";
+    }
+
     public static final String ASK_WHICH_TASK = "은행에서 어떤 일 보시려고요?";
 
     // ── 범위 밖 · 위기 신호 ────────────────────────────────────────────

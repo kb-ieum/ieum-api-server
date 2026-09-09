@@ -54,8 +54,11 @@ public class VisitDraftPreparationService implements ReservationDraftPort {
                 .flatMap(draft -> visitOptimizationService.optimize(draft.userId()));
     }
 
-    private static DraftView toView(ReservationDraft draft) {
-        return new DraftView(draft.orgId(), draft.slotId(), draft.visitDatetime(),
-                draft.source(), draft.optimizationReason(), draft.timeEstimated());
-    }
+   private static DraftView toView(ReservationDraft draft) {
+        return new DraftView(draft.taskInstanceId(), draft.stepProgressId(), draft.businessType(),
+                draft.orgId(), draft.orgName(), draft.orgAddress(), draft.orgLat(), draft.orgLng(),
+                draft.distanceM(), draft.slotId(), draft.visitDatetime(), draft.source(),
+                draft.optimizationReason(), draft.timeEstimated(), draft.expectedDurationMin(),
+                draft.receiptNumber());
+   }
 }

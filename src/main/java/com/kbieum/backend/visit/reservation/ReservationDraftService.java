@@ -65,12 +65,11 @@ public class ReservationDraftService {
                                 homeLat, homeLng, org, slot)))
                 .flatMap(Optional::stream)
                 .findFirst()
-                .map(draft -> {
-                    draftsByUser.put(draft.userId(), draft);
-                    usersBySession.put(sessionId, draft.userId());
-                    return new DraftView(draft.orgId(), draft.slotId(), draft.visitDatetime(),
-                            draft.source(), draft.optimizationReason(), draft.timeEstimated());
-                });
+               .map(draft -> {
+                   draftsByUser.put(draft.userId(), draft);
+                   usersBySession.put(sessionId, draft.userId());
+                    return toView(draft);
+               });
     }
 
     private static boolean isSameUserSelection(
@@ -86,14 +85,11 @@ public class ReservationDraftService {
                 && current.stepProgressId().equals(stepProgressId.value());
     }
 
-    public Optional<DraftView> get(String sessionId) {
-        return Optional.ofNullable(usersBySession.get(sessionId))
-                .flatMap(this::findByUser)
-                .map(draft -> new DraftView(
-                        draft.orgId(), draft.slotId(), draft.visitDatetime(), draft.source(),
-                        draft.optimizationReason(), draft.timeEstimated()
-                ));
-    }
+   public Optional<DraftView> get(String sessionId) {
+       return Optional.ofNullable(usersBySession.get(sessionId))
+               .flatMap(this::findByUser)
+                .map(ReservationDraftService::toView);
+   }
 
     public Optional<ReservationDraft> findByUser(String userId) {
         return Optional.ofNullable(draftsByUser.get(userId));
@@ -232,10 +228,13 @@ public class ReservationDraftService {
         return draft;
     }
 
-    private static DraftView toView(ReservationDraft draft) {
-        return new DraftView(draft.orgId(), draft.slotId(), draft.visitDatetime(),
-                draft.source(), draft.optimizationReason(), draft.timeEstimated());
-    }
+   private static DraftView toView(ReservationDraft draft) {
+        return new DraftView(draft.taskInstanceId(), draft.stepProgressId(), draft.businessType(),
+                draft.orgId(), draft.orgName(), draft.orgAddress(), draft.orgLat(), draft.orgLng(),
+                draft.distanceM(), draft.slotId(), draft.visitDatetime(), draft.source(),
+                draft.optimizationReason(), draft.timeEstimated(), draft.expectedDurationMin(),
+                draft.receiptNumber());
+   }
 
     private Optional<OrganizationSlot> earliestAvailable(String orgId, int requiredSlotCount) {
         LocalDate today = LocalDate.now(clock.withZone(SEOUL));

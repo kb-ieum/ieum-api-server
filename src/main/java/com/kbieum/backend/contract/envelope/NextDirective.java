@@ -1,5 +1,6 @@
 package com.kbieum.backend.contract.envelope;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import com.kbieum.backend.contract.action.ActionId;
 import com.kbieum.backend.contract.value.StateId;
 
@@ -42,6 +43,7 @@ public record NextDirective(
         ACTION, STATE;
 
         /** 와이어에 나가는 문자열. */
+        @JsonValue
         public String value() {
             return name().toLowerCase(java.util.Locale.ROOT);
         }
