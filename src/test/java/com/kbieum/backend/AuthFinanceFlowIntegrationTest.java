@@ -17,6 +17,7 @@ import com.kbieum.backend.auth.device.DeviceRepository;
 import com.kbieum.backend.auth.user.User;
 import com.kbieum.backend.auth.user.UserRepository;
 import com.kbieum.backend.contract.port.ChannelEvaluationPort;
+import com.kbieum.backend.conversation.session.SessionStore;
 import com.kbieum.backend.conversation.tts.TtsService;
 import com.kbieum.backend.finance.account.Account;
 import com.kbieum.backend.finance.account.AccountConsent;
@@ -68,6 +69,7 @@ class AuthFinanceFlowIntegrationTest {
     @Autowired BCryptPasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
     @Autowired Clock clock;
+    @Autowired SessionStore sessionStore;
 
     @MockitoBean TurnParser turnParser;
     @MockitoBean TtsService ttsService;
@@ -97,6 +99,8 @@ class AuthFinanceFlowIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.queryForList("SELECT session_id FROM conversation_session WHERE user_id = ?", String.class, USER_ID)
+                .forEach(sessionStore::end);
         jdbc.update("DELETE FROM conversation_message WHERE session_id IN (SELECT session_id FROM conversation_session WHERE user_id = ?)", USER_ID);
         jdbc.update("DELETE FROM \"transaction\" WHERE account_id = ?", ACCOUNT_ID);
         jdbc.update("""
@@ -121,43 +125,15 @@ class AuthFinanceFlowIntegrationTest {
 
     @Test
     void 로그인부터_즐겨찾기_SELF_AUTH_송금_조회까지_같은_사용자와_기기로_이어진다() throws Exception {
-        String loginBody = mvc.perform(post("/api/v1/auth/login/pin")
-                        .header("X-Device-Id", DEVICE_ID)
-                        .contentType("application/json")
-                        .content("{\"pin\":\"1234\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.account_linked").value(true))
-                .andReturn().getResponse().getContentAsString();
-        String accessToken = objectMapper.readTree(loginBody).path("access_token").asText();
-        String authorization = "Bearer " + accessToken;
-
-        mvc.perform(post("/api/v1/favorites")
-                        .header("Authorization", authorization)
-                        .header("X-Device-Id", DEVICE_ID)
-                        .contentType("application/json")
-                        .content("""
-                                {"alias":"딸","bank_code":"004","account_number":"123456789012"}
-                                """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.alias").value("딸"));
-
-        String accepted = mvc.perform(post("/api/v1/conversations/messages")
-                        .header("Authorization", authorization)
-                        .header("X-Device-Id", DEVICE_ID)
-                        .contentType("application/json")
-                        .content("{\"text\":\"딸에게 5만원 보내줘\"}"))
-                .andExpect(status().isAccepted())
-                .andReturn().getResponse().getContentAsString();
-        String requestId = objectMapper.readTree(accepted).path("request_id").asText();
-        JsonNode transferTurn = awaitReady(requestId);
+        String authorization = login();
+        createFavorite(authorization);
+        JsonNode transferTurn = startTransfer(authorization);
 
         assertThat(transferTurn.path("next").path("id").asText()).isEqualTo("SELF_AUTH");
-        JsonNode contextNode = transferTurn.path("context");
-        JsonNode progressIdNode = contextNode.has("action_progress_id")
-                ? contextNode.path("action_progress_id") : contextNode.path("actionProgressId");
-        String selfAuthProgressId = progressIdNode.isTextual()
-                ? progressIdNode.asText() : progressIdNode.path("value").asText();
-        assertThat(selfAuthProgressId).startsWith("ap_");
+        assertThat(transferTurn.path("next").path("data").path("summary").toString())
+                .contains("받는 분", "홍길동", "받는 계좌", "1234-**-****12")
+                .doesNotContain("123456789012");
+        String selfAuthProgressId = actionProgressId(transferTurn);
 
         String completed = mvc.perform(post("/api/v1/actions/{id}/complete", selfAuthProgressId)
                         .header("Authorization", authorization)
@@ -182,7 +158,7 @@ class AuthFinanceFlowIntegrationTest {
                         .header("X-Device-Id", DEVICE_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.transactions[0].amount").value(50000))
-                .andExpect(jsonPath("$.transactions[0].counterparty_name").value("홍○○"))
+                .andExpect(jsonPath("$.transactions[0].counterparty_name").value("홍길동"))
                 .andExpect(jsonPath("$.transactions[0].status").value("completed"))
                 .andExpect(jsonPath("$.transactions[0].balance_after").value(270000));
 
@@ -198,6 +174,88 @@ class AuthFinanceFlowIntegrationTest {
                         .header("X-Device-Id", "another-device"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("DEVICE_NOT_REGISTERED"));
+    }
+
+    @Test
+    void 잘못된_PIN은_동기_401이고_송금을_실행하지_않는다() throws Exception {
+        String authorization = login();
+        createFavorite(authorization);
+        String selfAuthProgressId = actionProgressId(startTransfer(authorization));
+
+        mvc.perform(post("/api/v1/actions/{id}/complete", selfAuthProgressId)
+                        .header("Authorization", authorization)
+                        .header("X-Device-Id", DEVICE_ID)
+                        .contentType("application/json")
+                        .content("{\"method\":\"PIN\",\"secret\":\"9999\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("AUTH_FAILED"));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM \"transaction\" WHERE account_id = ?",
+                Integer.class, ACCOUNT_ID)).isZero();
+        assertThat(accounts.findById(ACCOUNT_ID).orElseThrow().getBalance())
+                .isEqualByComparingTo("320000");
+    }
+
+    @Test
+    void 잔액_부족은_HTTP_오류가_아닌_대화_응답이고_송금을_실행하지_않는다() throws Exception {
+        Account account = accounts.findById(ACCOUNT_ID).orElseThrow();
+        account.withdraw(new BigDecimal("290000"), clock.instant());
+        accounts.saveAndFlush(account);
+        String authorization = login();
+        createFavorite(authorization);
+
+        JsonNode transferTurn = startTransfer(authorization);
+
+        assertThat(transferTurn.path("message").asText())
+                .contains("지금 30,000원 있어서 50,000원은 어려워요");
+        assertThat(transferTurn.path("next").isMissingNode() || transferTurn.path("next").isNull()).isTrue();
+        assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM \"transaction\" WHERE account_id = ?",
+                Integer.class, ACCOUNT_ID)).isZero();
+    }
+
+    private String login() throws Exception {
+        String loginBody = mvc.perform(post("/api/v1/auth/login/pin")
+                        .header("X-Device-Id", DEVICE_ID)
+                        .contentType("application/json")
+                        .content("{\"pin\":\"1234\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.account_linked").value(true))
+                .andReturn().getResponse().getContentAsString();
+        return "Bearer " + objectMapper.readTree(loginBody).path("access_token").asText();
+    }
+
+    private void createFavorite(String authorization) throws Exception {
+        mvc.perform(post("/api/v1/favorites")
+                        .header("Authorization", authorization)
+                        .header("X-Device-Id", DEVICE_ID)
+                        .contentType("application/json")
+                        .content("""
+                                {"alias":"딸","bank_code":"004","account_number":"123456789012"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.alias").value("딸"));
+    }
+
+    private JsonNode startTransfer(String authorization) throws Exception {
+        String accepted = mvc.perform(post("/api/v1/conversations/messages")
+                        .header("Authorization", authorization)
+                        .header("X-Device-Id", DEVICE_ID)
+                        .contentType("application/json")
+                        .content("{\"text\":\"딸에게 5만원 보내줘\"}"))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        return awaitReady(objectMapper.readTree(accepted).path("request_id").asText());
+    }
+
+    private static String actionProgressId(JsonNode turn) {
+        JsonNode context = turn.path("context");
+        JsonNode progressId = context.has("action_progress_id")
+                ? context.path("action_progress_id") : context.path("actionProgressId");
+        String value = progressId.isTextual() ? progressId.asText() : progressId.path("value").asText();
+        assertThat(value).startsWith("ap_");
+        return value;
     }
 
     private JsonNode awaitReady(String requestId) throws Exception {

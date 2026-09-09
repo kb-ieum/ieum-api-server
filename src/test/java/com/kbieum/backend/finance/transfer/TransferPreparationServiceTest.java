@@ -56,13 +56,13 @@ class TransferPreparationServiceTest {
         FavoriteRecipient favorite = mock(FavoriteRecipient.class);
         when(favorite.getBankName()).thenReturn("국민은행");
         when(favorite.getAccountNumber()).thenReturn("123456789012");
-        when(favorite.getHolderName()).thenReturn("홍○○");
+        when(favorite.getHolderName()).thenReturn("홍길동");
         when(favorites.findByUserIdAndAlias("us_1", "딸")).thenReturn(Optional.of(favorite));
 
         TransferPreparationService.PreparationResult result = service.prepare(command("딸", "50000"));
 
         assertThat(result.status()).isEqualTo(TransferPreparationService.PreparationResult.Status.READY);
-        assertThat(result.transfer().recipientName()).isEqualTo("홍○○");
+        assertThat(result.transfer().recipientName()).isEqualTo("홍길동");
         assertThat(result.currentBalance()).isEqualByComparingTo("320000");
     }
 

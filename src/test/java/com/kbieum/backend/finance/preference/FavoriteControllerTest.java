@@ -22,7 +22,7 @@ class FavoriteControllerTest {
     @Test
     void 즐겨찾기_목록과_생성응답은_계좌번호를_마스킹한다() throws Exception {
         FavoriteRecipient favorite = new FavoriteRecipient("fv_1", "us_1", "딸", "123456789012",
-                "국민은행", "홍○○", Instant.parse("2026-09-08T00:00:00Z"));
+                "국민은행", "홍길동", Instant.parse("2026-09-08T00:00:00Z"));
         when(service.findAll("Bearer access", "dev_1")).thenReturn(List.of(favorite));
         when(service.create("Bearer access", "dev_1",
                 new FavoriteRequest("딸", "004", "123456789012"))).thenReturn(favorite);
@@ -38,7 +38,7 @@ class FavoriteControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"alias\":\"딸\",\"bank_code\":\"004\",\"account_number\":\"123456789012\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.holder_name").value("홍○○"))
+                .andExpect(jsonPath("$.holder_name").value("홍길동"))
                 .andExpect(jsonPath("$.account_number").doesNotExist());
     }
 

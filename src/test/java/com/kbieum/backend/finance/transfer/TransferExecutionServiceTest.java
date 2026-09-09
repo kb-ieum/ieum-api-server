@@ -30,7 +30,7 @@ class TransferExecutionServiceTest {
             Clock.fixed(NOW, ZoneOffset.UTC));
     private final TransferPreparationService.PreparedTransfer prepared =
             new TransferPreparationService.PreparedTransfer("ac_1", "국민은행", "123456789012",
-                    "홍○○", new BigDecimal("50000"), null);
+                    "홍길동", new BigDecimal("50000"), null);
 
     @BeforeEach
     void keepSavedEntityManagedInRepositoryDouble() {
@@ -55,7 +55,7 @@ class TransferExecutionServiceTest {
     @Test
     void 같은_멱등성키는_상태와_무관하게_다시_실행하지_않는다() {
         FinancialTransaction existing = new FinancialTransaction("tx_1", "ac_1", "ti_1",
-                "pg_1", new BigDecimal("50000"), "홍○○", null, NOW);
+                "pg_1", new BigDecimal("50000"), "홍길동", null, NOW);
         when(transactions.findByIdempotencyKey("pg_1")).thenReturn(Optional.of(existing));
 
         TransferExecutionService.ExecutionResult result =

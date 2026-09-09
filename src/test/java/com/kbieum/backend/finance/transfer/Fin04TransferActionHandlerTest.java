@@ -36,7 +36,7 @@ class Fin04TransferActionHandlerTest {
                 new BigDecimal("320000"), true, Instant.EPOCH, Instant.EPOCH);
         when(accounts.findAllByUserIdOrderByCreatedAt("us_1")).thenReturn(List.of(account));
         var prepared = new TransferPreparationService.PreparedTransfer(
-                "ac_1", "국민은행", "123456789012", "홍○○", new BigDecimal("50000"), null);
+                "ac_1", "국민은행", "123456789012", "홍길동", new BigDecimal("50000"), null);
         when(preparation.prepare(any())).thenReturn(new TransferPreparationService.PreparationResult(
                 TransferPreparationService.PreparationResult.Status.READY, null, prepared,
                 new BigDecimal("320000")));
@@ -46,9 +46,15 @@ class Fin04TransferActionHandlerTest {
 
         assertThat(gate.status()).isEqualTo(ActionOutcome.Status.AWAITING_GATE);
         assertThat(gate.next().id()).isEqualTo(ActionId.SELF_AUTH.value());
+        assertThat(gate.next().data().get("summary")).isEqualTo(List.of(
+                Map.of("label", "받는 분", "value", "홍길동"),
+                Map.of("label", "받는 계좌", "value", "1234-**-****12"),
+                Map.of("label", "보낼 금액", "value", "50,000원"),
+                Map.of("label", "보낸 뒤 잔액", "value", "270,000원")));
+        assertThat(gate.next().data().toString()).doesNotContain("123456789012");
 
         FinancialTransaction transaction = new FinancialTransaction("tx_1", "ac_1", "ti_1", "pg_1",
-                new BigDecimal("50000"), "홍○○", null, Instant.EPOCH);
+                new BigDecimal("50000"), "홍길동", null, Instant.EPOCH);
         transaction.complete("provider_1", new BigDecimal("270000"), Instant.EPOCH);
         when(execution.execute(any(), any(), any()))
                 .thenReturn(new TransferExecutionService.ExecutionResult(transaction, null, false));
@@ -64,10 +70,10 @@ class Fin04TransferActionHandlerTest {
     @Test
     void 송금결과가_unknown이면_후속조회만_예약한다() {
         var prepared = new TransferPreparationService.PreparedTransfer(
-                "ac_1", "국민은행", "123456789012", "홍○○", new BigDecimal("50000"), null);
+                "ac_1", "국민은행", "123456789012", "홍길동", new BigDecimal("50000"), null);
         store.put(new ActionProgressId("ap_1"), prepared);
         FinancialTransaction transaction = new FinancialTransaction("tx_1", "ac_1", "ti_1", "pg_1",
-                new BigDecimal("50000"), "홍○○", null, Instant.EPOCH);
+                new BigDecimal("50000"), "홍길동", null, Instant.EPOCH);
         transaction.markUnknown(Instant.EPOCH, Instant.EPOCH.plusSeconds(5));
         when(execution.execute(any(), any(), any()))
                 .thenReturn(new TransferExecutionService.ExecutionResult(transaction, null, false));
