@@ -58,7 +58,7 @@ class FinancePersistenceTest {
     void 딸_즐겨찾기가_시드된다() {
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM favorite_recipient
-                WHERE alias = '딸' AND holder_name = '홍○○'
+                WHERE alias = '딸' AND holder_name = '홍길동'
                 """, Integer.class)).isEqualTo(1);
     }
 

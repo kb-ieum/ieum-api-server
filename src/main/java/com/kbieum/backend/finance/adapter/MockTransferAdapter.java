@@ -27,7 +27,7 @@ public class MockTransferAdapter implements TransferPort {
                 || !DEMO_ACCOUNT_NUMBER.equals(accountNumber)) {
             return Optional.empty();
         }
-        return Optional.of(new ResolvedRecipient("국민은행", DEMO_ACCOUNT_NUMBER, "홍○○"));
+        return Optional.of(new ResolvedRecipient("국민은행", DEMO_ACCOUNT_NUMBER, "홍길동"));
     }
 
     @Override

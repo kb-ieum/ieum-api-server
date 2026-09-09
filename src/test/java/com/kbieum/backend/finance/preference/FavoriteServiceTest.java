@@ -38,7 +38,7 @@ class FavoriteServiceTest {
     void 실명조회한_정보로_즐겨찾기를_등록한다() {
         when(auth.authenticate("access", "dev_1")).thenReturn("us_1");
         when(transferPort.resolveRecipient("004", "123456789012")).thenReturn(Optional.of(
-                new TransferPort.ResolvedRecipient("국민은행", "123456789012", "홍○○")));
+                new TransferPort.ResolvedRecipient("국민은행", "123456789012", "홍길동")));
         when(repository.saveAndFlush(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> call.getArgument(0));
 
         FavoriteRecipient created = service.create("Bearer access", "dev_1",
@@ -46,7 +46,7 @@ class FavoriteServiceTest {
 
         assertThat(created.getFavoriteId()).startsWith("fv_");
         assertThat(created.getUserId()).isEqualTo("us_1");
-        assertThat(created.getHolderName()).isEqualTo("홍○○");
+        assertThat(created.getHolderName()).isEqualTo("홍길동");
         assertThat(created.getCreatedAt()).isEqualTo(NOW);
     }
 
@@ -66,7 +66,7 @@ class FavoriteServiceTest {
     void 본인소유_즐겨찾기만_삭제한다() {
         when(auth.authenticate("access", "dev_1")).thenReturn("us_1");
         FavoriteRecipient favorite = new FavoriteRecipient("fv_1", "us_1", "딸",
-                "123456789012", "국민은행", "홍○○", NOW);
+                "123456789012", "국민은행", "홍길동", NOW);
         when(repository.findByFavoriteIdAndUserId("fv_1", "us_1")).thenReturn(Optional.of(favorite));
 
         service.delete("Bearer access", "dev_1", "fv_1");

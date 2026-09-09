@@ -18,7 +18,7 @@ class UnknownTransferSchedulerTest {
     void 기동시_아직_조회하지_않은_unknown을_다시_예약한다() {
         Instant now = Instant.parse("2026-09-08T06:00:05Z");
         FinancialTransaction transaction = new FinancialTransaction("tx_1", "ac_1", "ti_1", "pg_1",
-                new BigDecimal("50000"), "홍○○", null, now.minusSeconds(5));
+                new BigDecimal("50000"), "홍길동", null, now.minusSeconds(5));
         transaction.markUnknown(now.minusSeconds(5), now);
         FinancialTransactionRepository transactions = mock(FinancialTransactionRepository.class);
         UnknownTransferResolutionService resolution = mock(UnknownTransferResolutionService.class);

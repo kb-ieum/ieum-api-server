@@ -73,6 +73,6 @@ class MockTransferAdapterTest {
 
     private static TransferPort.TransferCommand command(String amount) {
         return new TransferPort.TransferCommand(new ProgressId("pg_1"), "ac_1", "국민은행",
-                "123456789012", new BigDecimal(amount), "홍○○", null);
+                "123456789012", new BigDecimal(amount), "홍길동", null);
     }
 }
