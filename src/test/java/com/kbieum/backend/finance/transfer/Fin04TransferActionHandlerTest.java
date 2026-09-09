@@ -46,6 +46,12 @@ class Fin04TransferActionHandlerTest {
 
         assertThat(gate.status()).isEqualTo(ActionOutcome.Status.AWAITING_GATE);
         assertThat(gate.next().id()).isEqualTo(ActionId.SELF_AUTH.value());
+        assertThat(gate.next().data().get("summary")).isEqualTo(List.of(
+                Map.of("label", "받는 분", "value", "홍○○"),
+                Map.of("label", "받는 계좌", "value", "1234-**-****12"),
+                Map.of("label", "보낼 금액", "value", "50,000원"),
+                Map.of("label", "보낸 뒤 잔액", "value", "270,000원")));
+        assertThat(gate.next().data().toString()).doesNotContain("123456789012");
 
         FinancialTransaction transaction = new FinancialTransaction("tx_1", "ac_1", "ti_1", "pg_1",
                 new BigDecimal("50000"), "홍○○", null, Instant.EPOCH);

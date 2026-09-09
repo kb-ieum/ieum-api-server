@@ -55,6 +55,7 @@ public class Fin04TransferActionHandler implements ActionHandler {
         preparedTransfers.put(request.actionProgressId(), result.transfer());
         Map<String, Object> data = Map.of("label", "본인 확인", "summary", List.of(
                 Map.of("label", "받는 분", "value", result.transfer().recipientName()),
+                Map.of("label", "받는 계좌", "value", maskAccountNumber(result.transfer().toAccountNumber())),
                 Map.of("label", "보낼 금액", "value", money(amount)),
                 Map.of("label", "보낸 뒤 잔액", "value", money(result.currentBalance().subtract(amount)))));
         return new ActionOutcome(ActionOutcome.Status.AWAITING_GATE, "확인만 한 번 부탁드려요.",
@@ -104,6 +105,10 @@ public class Fin04TransferActionHandler implements ActionHandler {
         if (value instanceof Number number) return new BigDecimal(number.toString());
         try { return value == null ? null : new BigDecimal(value.toString()); }
         catch (NumberFormatException exception) { return null; }
+    }
+    private static String maskAccountNumber(String accountNumber) {
+        return accountNumber.substring(0, 4) + "-**-****"
+                + accountNumber.substring(accountNumber.length() - 2);
     }
     private static String money(BigDecimal value) { return integer(value) + "원"; }
     private static String integer(BigDecimal value) {
