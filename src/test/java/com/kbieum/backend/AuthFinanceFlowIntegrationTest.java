@@ -182,7 +182,7 @@ class AuthFinanceFlowIntegrationTest {
                         .header("X-Device-Id", DEVICE_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.transactions[0].amount").value(50000))
-                .andExpect(jsonPath("$.transactions[0].counterparty_name").value("홍○○"))
+                .andExpect(jsonPath("$.transactions[0].counterparty_name").value("홍길동"))
                 .andExpect(jsonPath("$.transactions[0].status").value("completed"))
                 .andExpect(jsonPath("$.transactions[0].balance_after").value(270000));
 

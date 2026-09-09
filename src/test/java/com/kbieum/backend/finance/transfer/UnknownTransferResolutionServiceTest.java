@@ -62,7 +62,7 @@ class UnknownTransferResolutionServiceTest {
     @Test
     void 조회시각_전에는_아무것도_하지_않는다() {
         FinancialTransaction transaction = new FinancialTransaction("tx_1", "ac_1", "ti_1", "pg_1",
-                new BigDecimal("50000"), "홍○○", null, NOW.minusSeconds(1));
+                new BigDecimal("50000"), "홍길동", null, NOW.minusSeconds(1));
         transaction.markUnknown(NOW.minusSeconds(1), NOW.plusSeconds(4));
         when(transactions.findByIdForUpdate("tx_1")).thenReturn(Optional.of(transaction));
 
@@ -73,7 +73,7 @@ class UnknownTransferResolutionServiceTest {
 
     private static FinancialTransaction unknownTransaction() {
         FinancialTransaction transaction = new FinancialTransaction("tx_1", "ac_1", "ti_1", "pg_1",
-                new BigDecimal("50000"), "홍○○", null, NOW.minusSeconds(5));
+                new BigDecimal("50000"), "홍길동", null, NOW.minusSeconds(5));
         transaction.markUnknown(NOW.minusSeconds(5), NOW);
         return transaction;
     }
